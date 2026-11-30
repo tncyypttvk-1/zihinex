@@ -14,6 +14,12 @@ import {
 } from './src/lib/parserSchema.ts';
 import { deterministicScheduleFallback } from './src/lib/aiAssistant.ts';
 import {
+  MENTOR_DAILY_PLAN_SCHEMA,
+  MENTOR_REVISION_SCHEMA,
+  buildMentorDailyInstruction,
+  buildMentorRevisionInstruction,
+} from './src/lib/mentorSchema.ts';
+import {
   deterministicParseTurkishCommand,
   matchFallbackIstanbulPlace,
   validateParsedCommand,
@@ -406,6 +412,89 @@ async function startServer() {
       const fallback = deterministicScheduleFallback(req.body?.prompt || 'Program', new Date().toISOString());
       return res.json(fallback);
     }
+  });
+
+  // Mentor (AI engineer koçu): Bugün ekranı için günlük plan ve yol haritası revizyonu.
+  // Gemini yoksa ya da hata verirse 204 döner; istemci yerel planı kullanır.
+  const runMentorGemini = async (
+    systemInstruction: string,
+    contents: string,
+    responseSchema: typeof MENTOR_DAILY_PLAN_SCHEMA
+  ): Promise<any | null> => {
+    const geminiApiKey = process.env.GEMINI_API_KEY;
+    if (!geminiApiKey || geminiApiKey === 'MY_GEMINI_API_KEY') return null;
+    try {
+      const ai = new GoogleGenAI({
+        apiKey: geminiApiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      const geminiPromise = ai.models.generateContent({
+        model: GEMINI_PARSER_MODEL,
+        contents,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema,
+          temperature: 0.5,
+        },
+      });
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Gemini API timeout')), 20000)
+      );
+      const response = await Promise.race([geminiPromise, timeoutPromise]);
+      const rawText = response.text?.trim();
+      return rawText ? JSON.parse(rawText) : null;
+    } catch (err) {
+      console.error('Mentor Gemini error:', err);
+      return null;
+    }
+  };
+
+  const mentorClientIp = (req: express.Request) =>
+    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+    req.socket.remoteAddress ||
+    'local';
+
+  app.post('/api/mentor/daily-plan', async (req, res) => {
+    if (!checkRateLimit(mentorClientIp(req))) {
+      return res.status(429).json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.' });
+    }
+    const body = req.body || {};
+    if (typeof body.tarih !== 'string' || !body.state || !Array.isArray(body.state.fazlar)) {
+      return res.status(400).json({ error: 'Eksik mentor isteği.' });
+    }
+    const result = await runMentorGemini(
+      buildMentorDailyInstruction({
+        ...body,
+        dolu_saatler: Array.isArray(body.dolu_saatler) ? body.dolu_saatler : [],
+        dunku_gorevler: Array.isArray(body.dunku_gorevler) ? body.dunku_gorevler : [],
+        state: { ...body.state, hayat_notlari: Array.isArray(body.state.hayat_notlari) ? body.state.hayat_notlari : [] },
+      }),
+      'Bugünün çalışma planını hazırla.',
+      MENTOR_DAILY_PLAN_SCHEMA
+    );
+    if (!result) return res.status(204).end();
+    return res.json({ ...result, kaynak: 'gemini' });
+  });
+
+  app.post('/api/mentor/revise-plan', async (req, res) => {
+    if (!checkRateLimit(mentorClientIp(req))) {
+      return res.status(429).json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.' });
+    }
+    const body = req.body || {};
+    if (typeof body.not !== 'string' || !body.not.trim() || !body.state || !Array.isArray(body.state.fazlar)) {
+      return res.status(400).json({ error: 'Eksik revizyon isteği.' });
+    }
+    const result = await runMentorGemini(
+      buildMentorRevisionInstruction({
+        ...body,
+        state: { ...body.state, hayat_notlari: Array.isArray(body.state.hayat_notlari) ? body.state.hayat_notlari : [] },
+      }),
+      body.not.trim().slice(0, 2000),
+      MENTOR_REVISION_SCHEMA
+    );
+    if (!result) return res.status(204).end();
+    return res.json(result);
   });
 
   // Aşama 5 Madde 13: "Defter sayfası tara" (Handwritten Turkish notebook OCR & task extraction)

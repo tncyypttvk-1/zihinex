@@ -833,6 +833,28 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   });
 }
 
+// Mentor (AI engineer koçu) durumu: yol haritası, hayat notları, son günlük plan.
+// META_STORE'da tutulur; şema sürümü değişmez.
+export async function loadMentorState<T>(fallback: T): Promise<T> {
+  const db = await openDatabase();
+  return new Promise((resolve) => {
+    const tx = db.transaction(META_STORE, 'readonly');
+    const req = tx.objectStore(META_STORE).get('mentor_state');
+    req.onsuccess = () => resolve(req.result?.value ? { ...fallback, ...req.result.value } : fallback);
+    req.onerror = () => resolve(fallback);
+  });
+}
+
+export async function saveMentorState<T>(state: T): Promise<void> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(META_STORE, 'readwrite');
+    const req = tx.objectStore(META_STORE).put({ key: 'mentor_state', value: state });
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export interface BackupPayload {
   uygulama: 'Zihinex';
   sema_surumu: number;

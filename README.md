@@ -16,6 +16,17 @@
 
 ---
 
+## Mentor (Bugün ekranı)
+
+Bugün ekranının üstündeki **Mentor** paneli, kişisel AI engineer koçudur:
+
+- **Bugünü planla:** Takvimdeki dolu saatleri, 16 haftalık yol haritasındaki mevcut fazı, son hayat notlarını ve dünkü mentor görevlerini Gemini'ye (`/api/mentor/daily-plan`) gönderir. Gelen 3-6 görev, `scheduleMentorTasks` ile takvimdeki boşluklara (dolu kayıtların ±10 dk çevresi hariç) yerleştirilir.
+- **Ekle / Tümünü ekle:** Görevler `#mentor/<kategori>` etiketiyle normal Zihinex kayıtlarına dönüşür; Bugün, Takvim ve Geri Sayım'da görünür.
+- **Hayatında bir değişiklik var mı?** Not, `/api/mentor/revise-plan` ile yol haritasını revize eder ve sonraki planlarda bağlam olarak kullanılır.
+- **İngilizce:** Günün speaking sorusu ve 8 B1-B2 kelime; tarayıcının `speechSynthesis` API'si ile sesli okuma.
+- **Çevrimdışı yedek:** Gemini yoksa uç nokta `204` döner, istemci haftalık ritme dayalı yerel plan üretir (`deterministicMentorPlan`).
+- Durum IndexedDB `meta` deposunda `mentor_state` anahtarıyla saklanır (şema sürümü değişmez). Testler: `src/lib/mentor.test.ts`.
+
 ## Doğal Dil Ayrıştırma Değerlendirme Raporu (`npm run eval`)
 
 > **Not:** Bu değerlendirme ölçümü Gemini yapay zekâ modelini değil, çevrimdışı çalışan yerel yedek ayrıştırıcıyı (`deterministicParseTurkishCommand`) test eder.

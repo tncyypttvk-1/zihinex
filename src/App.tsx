@@ -104,6 +104,7 @@ import { NotebookScannerModal } from './components/NotebookScannerModal';
 import { RecurrenceScopeModal } from './components/RecurrenceScopeModal';
 import { SelectFromCalendarModal } from './components/SelectFromCalendarModal';
 import { InboxView } from './components/InboxView';
+import { MentorPanel } from './components/MentorPanel';
 import {
   GmailMessageItem,
   convertGmailMessageToPinItem,
@@ -2272,6 +2273,12 @@ export default function App() {
 
                 {/* Scrollable Task List */}
                 <div className="flex-1 overflow-y-auto px-5 py-3 space-y-1.5">
+                  <MentorPanel
+                    todayPins={todayPins}
+                    allPins={pins}
+                    nowMs={nowMs}
+                    onAddPins={handleSaveMultiplePins}
+                  />
                   {isLoading ? (
                     <div className="py-8 text-center text-xs text-[#787774]">
                       Yükleniyor...
