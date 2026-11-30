@@ -1,0 +1,6 @@
+{
+  "name": "Zihinex",
+  "description": "Zihinex — Türkçe doğal dil destekli konumsal görev, takvim, canlı geri sayım ve bağlantılı not çalışma alanı.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

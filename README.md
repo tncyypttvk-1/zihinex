@@ -1,11 +1,46 @@
-<div align="center">
+# Zihinex — Konumsal Görev, Takvim, Canlı Geri Sayım ve Not Uygulaması
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Zihinex**; görevlerinizi, toplantılarınızı, mekân notlarınızı ve takvim olaylarınızı İstanbul odaklı sade bir harita, etkileşimli takvim ve canlı geri sayım paneli üzerinde birleştiren, Notion estetiğinde sakin ve profesyonel bir Türkçe çalışma alanıdır.
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Temel Özellikler
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- **Komut Paleti (`Ctrl+K` / `⌘K` ve `Alt+Z` / `⌥Z`)**: Doğal Türkçe cümleleri (*"Yarın 14:30 Beşiktaş Meydanı'nda Pelin ile toplantı #proje !acil"*) yapay zekâ (`gemini-3.8-flash`) ve Google Maps Platform Places API (New) ile ayrıştırır. Kaydetmeden önce interaktif rozetlerle düzenleme veya `Shift+Enter` ile Gelen Kutusu'na gönderme imkânı sunar.
+- **Konumsal Harita Görünümü**: Google Maps JavaScript API (`@vis.gl/react-google-maps`) üzerinde özel SVG işaretçiler, `[[pin:<id>]]` not bağlantıları için kesikli `Polyline` çizgileri ve İstanbul mekân araması.
+- **Bugün & Gelen Kutusu Görünümleri**: Saat sıralı görev listesi, liste satırı üzerine gelindiğinde haritada ilgili pine yumuşak kamera geçişi (`panTo`), işlenme durumu (`gelen_kutusu` → `aktif`) yönetimi.
+- **Side Peek Detay Paneli**: Notion tarzı özellik satırları (Tip, Durum, Tarih/Saat, Süre, Öncelik, Konum, Kişiler, Etiketler, Canlı Geri Sayım), `/` komut menülü blok editörü ve `[[` ile kayıtlar arası bağlantı.
+- **Takvim Görünümü (Gün / Hafta / Ay)**: Saat ızgarası üzerinde çakışan olayları yan yana sütunlarda gösteren, boş saate tıklayarak hızlı olay ekleyen ve `.ics` (iCalendar) dışa aktarımı sunan takvim.
+- **Canlı Geri Sayım Penceresi & Document Picture-in-Picture**: Kalan süreyi saniye bazında gösteren, geciken görevleri kırmızı vurguyla en üste sabitleyen, masaüstünde ayrı her-zaman-üstte mini pencere (PiP) olarak açılabilen sayaç.
+- **Veri Güvenliği (IndexedDB + JSON Yedekleme)**: `zihinex_db` (`sema_surumu: 3`) üzerinde çevrimdışı kalıcılık, JSON yedek indirme ve geri yükleme.
 
-</div>
+---
+
+## Doğal Dil Ayrıştırma Değerlendirme Raporu (`npm run eval`)
+
+> **Not:** Bu değerlendirme ölçümü Gemini yapay zekâ modelini değil, çevrimdışı çalışan yerel yedek ayrıştırıcıyı (`deterministicParseTurkishCommand`) test eder.
+
+Sabit zaman bağlamı (`simdi = 2026-10-25T14:00:00+03:00`, Pazar, `Europe/Istanbul`) kullanılarak `/eval/ayristirma_ornekleri.json` içerisindeki **46 Türkçe test cümlesi** üzerinde yapılan gerçek doğruluk ölçümü:
+
+| Alan | Başarılı / Toplam | Doğruluk Oranı |
+| :--- | :---: | :---: |
+| **Tip Doğruluğu** (`gorev` / `toplanti` / `etkinlik` / `sinav` / `mekan`) | 41 / 46 | **%89.1** |
+| **Tarih Doğruluğu** (`YYYY-AA-GG`) | 46 / 46 | **%100.0** |
+| **Saat Doğruluğu** (`SS:DD`) | 46 / 46 | **%100.0** |
+| **Konum Türü Doğruluğu** (`fiziksel` / `cevrimici` / `yok`) | 46 / 46 | **%100.0** |
+| **Kişiler Doğruluğu** | 46 / 46 | **%100.0** |
+| **Etiketler Doğruluğu** (`#etiket/alt-etiket`) | 46 / 46 | **%100.0** |
+| **Öncelik Doğruluğu** (`P1` / `P2` / `P3`) | 46 / 46 | **%100.0** |
+| **Tekrar (rrule) Doğruluğu** (`RRULE` / `null`) | 46 / 46 | **%100.0** |
+
+---
+
+## Komutlar
+
+```bash
+npm run dev     # Express + Vite geliştirme sunucusunu başlatır (Port 3000)
+npm test        # Geri sayım, migrasyon ve ayrıştırıcı birim testlerini çalıştırır
+npm run eval    # 46 Türkçe test cümlesi ile ayrıştırıcı doğruluk raporunu çalıştırır
+npm run build   # Üretim derlemesini oluşturur
+npm run lint    # TypeScript tip kontrolünü çalıştırır
+```

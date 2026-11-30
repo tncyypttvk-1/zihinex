@@ -1,0 +1,772 @@
+{
+  "simdi": "2026-10-25T14:00:00+03:00",
+  "gun_adi": "Pazar",
+  "ornekler": [
+    {
+      "id": 1,
+      "cumle": "Yarın 14:30 Beşiktaş Meydanı'nda Pelin ile toplantı #proje !acil",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "14:30",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Pelin"
+        ],
+        "etiketler": [
+          "proje"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 2,
+      "cumle": "Bugün 18:00 Kadıköy İskelesi'nde Mert ile kahve #sosyal",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-25",
+        "saat": "18:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Mert"
+        ],
+        "etiketler": [
+          "sosyal"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 3,
+      "cumle": "Öbür gün 10:00 Boğaziçi Üniversitesi'nde vize sınavı #okul/vize !acil",
+      "beklenen": {
+        "tip": "sinav",
+        "tarih": "2026-10-27",
+        "saat": "10:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "okul/vize"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 4,
+      "cumle": "Cuma 15:00 Levent Kanyon'da Zeynep ile sunum hazırlığı #is/sunum !önemli",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-30",
+        "saat": "15:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Zeynep"
+        ],
+        "etiketler": [
+          "is/sunum"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 5,
+      "cumle": "Yarın 11:00 Deniz ile Google Meet haftalık değerlendirme https://meet.google.com/abc-defg-hij #is",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "11:00",
+        "konum_turu": "cevrimici",
+        "kisiler": [
+          "Deniz"
+        ],
+        "etiketler": [
+          "is"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 6,
+      "cumle": "Karaköy'deki sakin üçüncü nesil kahve dükkanı #mekan/kahve",
+      "beklenen": {
+        "tip": "mekan",
+        "tarih": null,
+        "saat": null,
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "mekan/kahve"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 7,
+      "cumle": "Moda Sahili yürüyüş rotası ve çay bahçesi #gezi",
+      "beklenen": {
+        "tip": "mekan",
+        "tarih": null,
+        "saat": null,
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "gezi"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 8,
+      "cumle": "Yarın akşam 7'de Taksim Meydanı'nda Can ile akşam yemeği #sosyal",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "19:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Can"
+        ],
+        "etiketler": [
+          "sosyal"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 9,
+      "cumle": "Bugün 16:30 finansal bütçe raporunu tamamla #finans !acil",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-25",
+        "saat": "16:30",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [
+          "finans"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 10,
+      "cumle": "Yarın sabah 9'da Maslak İTÜ kampüsünde algoritma ödevini teslim et #okul/odev !önemli",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-26",
+        "saat": "09:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "okul/odev"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 11,
+      "cumle": "Pazartesi 13:00 Şişli'de Ece ile tasarım görüşmesi #tasarim",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "13:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Ece"
+        ],
+        "etiketler": [
+          "tasarim"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 12,
+      "cumle": "Salı 10:30 Üsküdar Meydanı'nda Burak ile proje toplantısı #proje !p1",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-27",
+        "saat": "10:30",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Burak"
+        ],
+        "etiketler": [
+          "proje"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 13,
+      "cumle": "Çarşamba 14:00-15:30 Zoom üzerinden müşteri sunumu #is/musteri !acil",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-28",
+        "saat": "14:00",
+        "konum_turu": "cevrimici",
+        "kisiler": [],
+        "etiketler": [
+          "is/musteri"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 14,
+      "cumle": "Perşembe 17:00 Nişantaşı'nda diş hekimi randevusu #saglik !önemli",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-29",
+        "saat": "17:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "saglik"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 15,
+      "cumle": "Cumartesi 12:00 Bebek Sahili'nde Selin ile kahvaltı buluşması #haftasonu",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-31",
+        "saat": "12:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Selin"
+        ],
+        "etiketler": [
+          "haftasonu"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 16,
+      "cumle": "Galata Kulesi yakınındaki sahaf ve defter dükkanı #mekan/kitap",
+      "beklenen": {
+        "tip": "mekan",
+        "tarih": null,
+        "saat": null,
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "mekan/kitap"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 17,
+      "cumle": "3 gün sonra 15:45 Ataşehir'de banka evraklarını teslim et #finans !p2",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-28",
+        "saat": "15:45",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "finans"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 18,
+      "cumle": "Bugün 20:00 online İngilizce konuşma kulübü #egitim/dil",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-25",
+        "saat": "20:00",
+        "konum_turu": "cevrimici",
+        "kisiler": [],
+        "etiketler": [
+          "egitim/dil"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 19,
+      "cumle": "Yarın 16:00 Bakırköy'de kargo paketini gönder #gunluk",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-26",
+        "saat": "16:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "gunluk"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 20,
+      "cumle": "Kuzguncuk Çarşısı tarihi fırın ve kitap kafe #mekan/kesif",
+      "beklenen": {
+        "tip": "mekan",
+        "tarih": null,
+        "saat": null,
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "mekan/kesif"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 21,
+      "cumle": "29 Ekim 11:00 Bağdat Caddesi yürüyüş ve kutlama etkinliği #etkinlik !önemli",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-29",
+        "saat": "11:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "etkinlik"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 22,
+      "cumle": "Yarın 09:30 Kerem ile Teams üzerinden kod inceleme toplantısı #yazilim !acil",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "09:30",
+        "konum_turu": "cevrimici",
+        "kisiler": [
+          "Kerem"
+        ],
+        "etiketler": [
+          "yazilim"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 23,
+      "cumle": "Bugün 21:00 veritabanı yedekleme betiğini çalıştır #teknik !p1",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-25",
+        "saat": "21:00",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [
+          "teknik"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 24,
+      "cumle": "Cihangir'deki sessiz teraslı çalışma kafesi #mekan/calisma",
+      "beklenen": {
+        "tip": "mekan",
+        "tarih": null,
+        "saat": null,
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "mekan/calisma"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 25,
+      "cumle": "Yarın 13:30 Ortaköy Meydanı'nda Ayşe ile öğle yemeği #sosyal",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "13:30",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Ayşe"
+        ],
+        "etiketler": [
+          "sosyal"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 26,
+      "cumle": "Cuma 10:00 Eminönü'nde fotoğraf malzemesi alışverişi yap #hobi",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-30",
+        "saat": "10:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "hobi"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 27,
+      "cumle": "Pazartesi 15:00 Mecidiyeköy'de Emre ile sözleşme görüşmesi #hukuk !acil",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "15:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Emre"
+        ],
+        "etiketler": [
+          "hukuk"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 28,
+      "cumle": "Balat Sahili renkli evler fotoğraf noktası #mekan/fotograf",
+      "beklenen": {
+        "tip": "mekan",
+        "tarih": null,
+        "saat": null,
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "mekan/fotograf"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 29,
+      "cumle": "Salı 16:00 Suadiye'de Seda ile tenis antrenmanı randevusu #spor !önemli",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-27",
+        "saat": "16:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Seda"
+        ],
+        "etiketler": [
+          "spor"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 30,
+      "cumle": "Yarın 17:00 sunum slaytlarını PDF olarak gönder #is/sunum !p2",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-26",
+        "saat": "17:00",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [
+          "is/sunum"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 31,
+      "cumle": "Çarşamba 11:30 Etiler'de Okan ile yatırım değerlendirme toplantısı #finans !acil",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-28",
+        "saat": "11:30",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Okan"
+        ],
+        "etiketler": [
+          "finans"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 32,
+      "cumle": "Sarıyer Merkez sahil balıkçısı mekan notu #mekan/yemek",
+      "beklenen": {
+        "tip": "mekan",
+        "tarih": null,
+        "saat": null,
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "mekan/yemek"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 33,
+      "cumle": "Perşembe 19:30 Bostancı İskelesi'nde Tolga ile buluşma #sosyal",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-29",
+        "saat": "19:30",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Tolga"
+        ],
+        "etiketler": [
+          "sosyal"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 34,
+      "cumle": "Yarın 12:00-13:00 çevrim içi ürün demosu #urun !önemli",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "12:00",
+        "konum_turu": "cevrimici",
+        "kisiler": [],
+        "etiketler": [
+          "urun"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 35,
+      "cumle": "Sultanahmet Meydanı müze gezisi rotası #mekan/kultur",
+      "beklenen": {
+        "tip": "mekan",
+        "tarih": null,
+        "saat": null,
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "mekan/kultur"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 36,
+      "cumle": "Bugün 22:00 haftalık okuma listesini hazırla #kisisel",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-25",
+        "saat": "22:00",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [
+          "kisisel"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 37,
+      "cumle": "15 Kasım 10:00 Beşiktaş'ta maraton koşusu etkinliği #spor !önemli",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-11-15",
+        "saat": "10:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "spor"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 38,
+      "cumle": "Yarın 15:00 Beyoğlu'nda Derya ile sergi gezisi buluşması #sanat",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-26",
+        "saat": "15:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Derya"
+        ],
+        "etiketler": [
+          "sanat"
+        ],
+        "oncelik": "P3",
+        "rrule": null
+      }
+    },
+    {
+      "id": 39,
+      "cumle": "Cuma 18:00 kira ödemesini tamamla #finans !acil",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-30",
+        "saat": "18:00",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [
+          "finans"
+        ],
+        "oncelik": "P1",
+        "rrule": null
+      }
+    },
+    {
+      "id": 40,
+      "cumle": "Öbür gün 14:00 Kadıköy'de Sinan ile proje değerlendirme toplantısı #proje !p2",
+      "beklenen": {
+        "tip": "toplanti",
+        "tarih": "2026-10-27",
+        "saat": "14:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [
+          "Sinan"
+        ],
+        "etiketler": [
+          "proje"
+        ],
+        "oncelik": "P2",
+        "rrule": null
+      }
+    },
+    {
+      "id": 41,
+      "cumle": "Her salı 18'de spor Moda'da #spor",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-27",
+        "saat": "18:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "spor"
+        ],
+        "oncelik": "P3",
+        "rrule": "FREQ=WEEKLY;BYDAY=TU"
+      }
+    },
+    {
+      "id": 42,
+      "cumle": "Her salı ve perşembe 18:00 Kadıköy Moda'da koşu, aralık sonuna kadar #sağlık",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-27",
+        "saat": "18:00",
+        "konum_turu": "fiziksel",
+        "kisiler": [],
+        "etiketler": [
+          "sağlık"
+        ],
+        "oncelik": "P3",
+        "rrule": "FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20261231T235959Z"
+      }
+    },
+    {
+      "id": 43,
+      "cumle": "Hafta içi her gün 09:00 standup #iş",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-26",
+        "saat": "09:00",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [
+          "iş"
+        ],
+        "oncelik": "P3",
+        "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
+      }
+    },
+    {
+      "id": 44,
+      "cumle": "Her ayın ilk pazartesisi 10:00 aylık değerlendirme",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-25",
+        "saat": "10:00",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [],
+        "oncelik": "P3",
+        "rrule": "FREQ=MONTHLY;BYDAY=1MO"
+      }
+    },
+    {
+      "id": 45,
+      "cumle": "Her ayın 15'i fatura ödeme #finans",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-25",
+        "saat": "09:00",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [
+          "finans"
+        ],
+        "oncelik": "P3",
+        "rrule": "FREQ=MONTHLY;BYMONTHDAY=15"
+      }
+    },
+    {
+      "id": 46,
+      "cumle": "Her gün 08:00 sabah yürüyüşü #spor",
+      "beklenen": {
+        "tip": "gorev",
+        "tarih": "2026-10-25",
+        "saat": "08:00",
+        "konum_turu": "yok",
+        "kisiler": [],
+        "etiketler": [
+          "spor"
+        ],
+        "oncelik": "P3",
+        "rrule": "FREQ=DAILY"
+      }
+    }
+  ]
+}
