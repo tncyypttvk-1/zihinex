@@ -69,6 +69,11 @@ export function buildMentorDailyInstruction(p: MentorRequestPayload): string {
     .map((b) => `${String(Math.floor(b.bas / 60)).padStart(2, '0')}:${String(b.bas % 60).padStart(2, '0')}-${String(Math.floor(b.bit / 60)).padStart(2, '0')}:${String(b.bit % 60).padStart(2, '0')} ${b.baslik}`)
     .join('\n');
   const dun = p.dunku_gorevler.map((g) => `${g.tamamlandi ? '✓' : '✗'} ${g.baslik}`).join('\n');
+  const bh = p.bu_hafta && typeof p.bu_hafta === 'object' ? p.bu_hafta : null;
+  const acik = bh && Array.isArray(bh.acik_maddeler) ? bh.acik_maddeler.slice(0, 12).map((m) => String(m).slice(0, 200)) : [];
+  const haftaMetni = bh
+    ? `${String(bh.baslik || '').slice(0, 200)}${bh.hafif ? ' (HAFİF HAFTA: yükü azalt)' : ''}\nProje adımı: ${String(bh.proje || '(yok)').slice(0, 200)}\nHenüz yapılmamış maddeler:\n${acik.map((m) => `- ${m}`).join('\n') || '(hepsi tamam)'}`
+    : '(program dışı hafta)';
   return `Sen Zihinex uygulamasının içindeki kişisel AI engineer mentorusun. Öğrenciyi AI engineer olarak yetiştiriyorsun. Türkçe yaz.
 
 Bugün: ${p.tarih} ${p.gun_adi}, saat ${p.simdi_saat}. Yol haritasında hafta ${p.hafta}.
@@ -83,6 +88,9 @@ ${fazMetni(p.state.fazlar)}
 SON HAYAT NOTLARI (kısıtlara uy):
 ${notMetni(p.state.hayat_notlari)}
 
+BU HAFTANIN PROGRAMI:
+${haftaMetni}
+
 BUGÜN TAKVİMDE DOLU SAATLER:
 ${dolu || '(boş)'}
 
@@ -91,7 +99,8 @@ ${dun || '(yok)'}
 
 KURALLAR:
 - 3-6 görev üret; toplam süre günlük bütçeyi ve takvimdeki boşluğu aşmasın. Gün çok doluysa (ör. 4 saatlik ders) yükü azalt.
-- Görevler bulunduğu fazla uyumlu ve somut olsun (ne yapılacak, çıktı ne). Dün yapılmamış önemli görevi taşı.
+- Görevler bulunduğu fazla ve BU HAFTANIN PROGRAMINA uyumlu ve somut olsun (ne yapılacak, çıktı ne). Dün yapılmamış önemli görevi taşı.
+- Haftanın proje adımı yapılmadıysa en az bir 'proje' kategorili görev ekle (portföye giden somut bir commit/çıktı).
 - Takvimde ders/bootcamp varsa o dersin konusuyla ilgili kısa bir ön hazırlık veya tekrar görevi ekle.
 - Mutlaka bir İngilizce görevi (kelime tekrarı veya speaking) olsun.
 - Saat atama: saatleri sen verme, uygulama boşluklara yerleştirecek.
@@ -117,5 +126,5 @@ ${notMetni(body.state.hayat_notlari)}
 
 YENİ HAYAT DEĞİŞİKLİĞİ: ${body.not}
 
-Yol haritasını bu değişikliğe göre revize et: fazları kaydır, yükü azalt/arttır, gerekirse madde ekle/çıkar. Geçmiş haftaları değiştirme. Toplam 16-20 hafta.`;
+Yol haritasını bu değişikliğe göre revize et: fazları kaydır, yükü azalt/arttır, gerekirse madde ekle/çıkar. Geçmiş haftaları değiştirme. Toplam 20-24 hafta; son faz Nisan 2027 sonunda bitsin.`;
 }

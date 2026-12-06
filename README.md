@@ -20,12 +20,13 @@
 
 Bugün ekranının üstündeki **Mentor** paneli, kişisel AI engineer koçudur:
 
-- **Bugünü planla:** Takvimdeki dolu saatleri, 16 haftalık yol haritasındaki mevcut fazı, son hayat notlarını ve dünkü mentor görevlerini Gemini'ye (`/api/mentor/daily-plan`) gönderir. Gelen 3-6 görev, `scheduleMentorTasks` ile takvimdeki boşluklara (dolu kayıtların ±10 dk çevresi hariç) yerleştirilir.
+- **Haftalık program (30 Kasım 2026 → 2 Mayıs 2027, 22 hafta):** Her hafta işaretlenebilir görevler ve bir proje adımı; 5 faz, her biri bir portföy projesiyle biter (micrograd-tr, minigpt-tr, Prometheus v2, Zihinex Mentor agent, portföy sitesi). Önceki/sonraki hafta gezinme, ilerleme çubuğu ve maddeyi takvimdeki ilk boşluğa "Bugün"e ekleme. Veri: `src/lib/mentorProgram.ts`.
+- **Bugünü planla:** Takvimdeki dolu saatleri, 22 haftalık yol haritasındaki mevcut fazı ve bu haftanın yapılmamış maddelerini, son hayat notlarını ve dünkü mentor görevlerini Gemini'ye (`/api/mentor/daily-plan`) gönderir. Gelen 3-6 görev, `scheduleMentorTasks` ile takvimdeki boşluklara (dolu kayıtların ±10 dk çevresi hariç) yerleştirilir.
 - **Ekle / Tümünü ekle:** Görevler `#mentor/<kategori>` etiketiyle normal Zihinex kayıtlarına dönüşür; Bugün, Takvim ve Geri Sayım'da görünür.
 - **Hayatında bir değişiklik var mı?** Not, `/api/mentor/revise-plan` ile yol haritasını revize eder ve sonraki planlarda bağlam olarak kullanılır.
 - **İngilizce:** Günün speaking sorusu ve 8 B1-B2 kelime; tarayıcının `speechSynthesis` API'si ile sesli okuma.
 - **Çevrimdışı yedek:** Gemini yoksa uç nokta `204` döner, istemci haftalık ritme dayalı yerel plan üretir (`deterministicMentorPlan`).
-- Durum IndexedDB `meta` deposunda `mentor_state` anahtarıyla saklanır (şema sürümü değişmez). Testler: `src/lib/mentor.test.ts`.
+- Durum IndexedDB `meta` deposunda `mentor_state` anahtarıyla saklanır (şema sürümü değişmez). `plan_surumu` eski olan kayıtlar `normalizeMentorState` ile yeni programa taşınır; hayat notları ve eklenen görevler korunur. Testler: `src/lib/mentor.test.ts`.
 
 ## Doğal Dil Ayrıştırma Değerlendirme Raporu (`npm run eval`)
 
