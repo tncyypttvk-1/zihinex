@@ -1,6 +1,7 @@
 import { PinItem } from '../types/zihinex';
 import { AiScheduleItem, convertAiItemToPin } from './aiAssistant';
 import { toIstanbulDateKey, extractTimeHHmmInIstanbul } from './recurrence';
+import { MENTOR_HAFTALAR, MENTOR_PROGRAM_SURUMU, MentorWeekPlan, openItemsOfWeek } from './mentorProgram';
 
 /**
  * Mentor (AI engineer koçu) — Bugün ekranına gömülü kişisel çalışma asistanı.
@@ -56,6 +57,12 @@ export interface MentorState {
   hayat_notlari: MentorLifeNote[];
   son_plan: MentorDailyPlan | null;
   eklenen_gorevler: Record<string, string[]>; // tarih -> eklenen görev başlıkları
+  /** Haftalık program (proje adımlarıyla). */
+  haftalar: MentorWeekPlan[];
+  /** "<hafta>:<sıra>" → tamamlandı mı (sıra "p" = proje adımı). */
+  tamamlanan: Record<string, boolean>;
+  /** Varsayılan programın sürümü; eski kayıtları yeni programa taşımak için. */
+  plan_surumu: number;
 }
 
 export interface BusySlot {
@@ -77,48 +84,68 @@ export const DEFAULT_MENTOR_STATE: MentorState = {
       baslangic_hafta: 1,
       bitis_hafta: 4,
       baslik: 'Derin öğrenme ve matematik temeli',
-      maddeler: [
-        'Karpathy micrograd: kendi micrograd’ını yaz',
-        'PyTorch temelleri ve backprop',
-        'Lineer cebir, olasılık, türev',
-        'Her gün 20 dk LeetCode easy',
-      ],
+      maddeler: ['Karpathy micrograd: kendi micrograd’ını yaz', 'PyTorch temelleri ve backprop', 'Lineer cebir, olasılık, türev', 'Proje 1: micrograd-tr (testli, README’li)'],
     },
     {
       baslangic_hafta: 5,
-      bitis_hafta: 8,
+      bitis_hafta: 9,
       baslik: 'Transformer ve yazılım mühendisliği',
-      maddeler: [
-        'Transformer’ı sıfırdan yaz (makemore / nanoGPT)',
-        'Notebook dışı Python paketi, testler, type hints, git akışı',
-        'Turkcell yarışma projesine başla',
-      ],
+      maddeler: ['makemore → nanoGPT: Transformer’ı sıfırdan yaz', 'Python paketi, testler, type hints, git akışı', 'Turkcell başvurusu (15 Ocak)', 'Proje 2: minigpt-tr + Hugging Face demo'],
     },
     {
-      baslangic_hafta: 9,
-      bitis_hafta: 12,
+      baslangic_hafta: 10,
+      bitis_hafta: 14,
       baslik: 'Production ve LLMOps',
-      maddeler: [
-        'FastAPI, Docker, vektör DB, deploy',
-        'Sistematik eval, maliyet/latency, gözlemlenebilirlik',
-        'Turkcell yarışma projesini bitir',
-      ],
+      maddeler: ['FastAPI, Docker, vektör DB', 'Sistematik eval, maliyet/latency', 'AWS deploy + GitHub Actions', 'Proje 3: Prometheus v2 canlıda'],
     },
     {
-      baslangic_hafta: 13,
-      bitis_hafta: 16,
+      baslangic_hafta: 15,
+      bitis_hafta: 18,
+      baslik: 'Agent ve uçtan uca ürün',
+      maddeler: ['Tool use, MCP, agent döngüsü', 'Agent eval ve güvenlik', 'Klasik ML tekrarı', 'Proje 4: Zihinex Mentor agent'],
+    },
+    {
+      baslangic_hafta: 19,
+      bitis_hafta: 22,
       baslik: 'Portföy, başvuru ve mülakat',
-      maddeler: [
-        'GitHub ve İngilizce CV',
-        'Staj/junior başvuruları (Ocak-Mart)',
-        'DSA, SQL, ML sistem tasarımı, İngilizce mülakat',
-      ],
+      maddeler: ['Portföy sitesi + İngilizce CV', 'Staj/junior başvuruları', 'DSA, SQL, ML sistem tasarımı, İngilizce mülakat', 'Proje 5: portföy v1.0 (Nisan sonu)'],
     },
   ],
   hayat_notlari: [],
   son_plan: null,
   eklenen_gorevler: {},
+  haftalar: MENTOR_HAFTALAR,
+  tamamlanan: {},
+  plan_surumu: MENTOR_PROGRAM_SURUMU,
 };
+
+/**
+ * IndexedDB'den gelen (eski olabilir) durumu tamamlar. Program sürümü eskiyse
+ * yol haritası ve haftalık program yeni varsayılana taşınır; hayat notları,
+ * son plan ve eklenen görevler korunur.
+ */
+export function normalizeMentorState(raw: Partial<MentorState> | null | undefined): MentorState {
+  const base: MentorState = { ...DEFAULT_MENTOR_STATE, ...(raw || {}) };
+  if (!raw || (raw.plan_surumu || 0) < MENTOR_PROGRAM_SURUMU) {
+    return {
+      ...base,
+      fazlar: DEFAULT_MENTOR_STATE.fazlar,
+      haftalar: MENTOR_HAFTALAR,
+      tamamlanan: raw?.tamamlanan || {},
+      plan_surumu: MENTOR_PROGRAM_SURUMU,
+    };
+  }
+  return {
+    ...base,
+    haftalar: Array.isArray(base.haftalar) && base.haftalar.length ? base.haftalar : MENTOR_HAFTALAR,
+    tamamlanan: base.tamamlanan || {},
+  };
+}
+
+export function getWeekPlan(state: MentorState, dateKey: string): MentorWeekPlan | null {
+  const w = getMentorWeek(state, dateKey);
+  return (state.haftalar || []).find((h) => h.hafta === w) || null;
+}
 
 const GUN_ADLARI = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 
@@ -212,12 +239,14 @@ export function deterministicMentorPlan(
   const busyMin = busy.reduce((s, b) => s + (b.bit - b.bas), 0);
   const deep = busyMin >= 180 ? 45 : 90;
   const r = RITIM[dow];
-  const firstItem = phase?.maddeler[0];
+  const weekPlan = getWeekPlan(state, dateKey);
+  const open = weekPlan ? openItemsOfWeek(weekPlan, state.tamamlanan || {}) : [];
+  const firstItem = open[0] || phase?.maddeler[0];
   const tasks: MentorTask[] = [
     {
-      baslik: firstItem && (dow === 1 || dow === 4) ? firstItem : r.baslik,
-      kategori: dow === 6 ? 'proje' : 'teknik',
-      dakika: deep,
+      baslik: firstItem && (open.length > 0 || dow === 1 || dow === 4) ? firstItem.slice(0, 120) : r.baslik,
+      kategori: dow === 6 || firstItem?.startsWith('Proje:') ? 'proje' : 'teknik',
+      dakika: weekPlan?.hafif ? Math.min(deep, 45) : deep,
       aciklama: r.aciklama,
     },
     { baslik: 'LeetCode easy: 1 soru', kategori: 'teknik', dakika: 20, aciklama: 'Çözümü İngilizce açıklayarak yaz.' },
@@ -304,6 +333,8 @@ export interface MentorRequestPayload {
   state: Pick<MentorState, 'profil' | 'fazlar' | 'hayat_notlari' | 'gunluk_dakika'>;
   dolu_saatler: BusySlot[];
   dunku_gorevler: { baslik: string; tamamlandi: boolean }[];
+  /** Bu haftanın programı: başlık, proje adımı ve henüz yapılmamış maddeler. */
+  bu_hafta?: { baslik: string; proje: string | null; acik_maddeler: string[]; hafif: boolean } | null;
 }
 
 export function buildMentorPayload(
@@ -314,6 +345,7 @@ export function buildMentorPayload(
 ): MentorRequestPayload {
   const tarih = toIstanbulDateKey(nowMs);
   const dun = toIstanbulDateKey(nowMs - 864e5);
+  const weekPlan = getWeekPlan(state, tarih);
   return {
     tarih,
     gun_adi: dayNameOf(tarih),
@@ -329,6 +361,14 @@ export function buildMentorPayload(
     dunku_gorevler: allPins
       .filter((p) => p.etiketler.some((e) => e.startsWith('mentor')) && p.zaman.baslangic && toIstanbulDateKey(p.zaman.baslangic) === dun)
       .map((p) => ({ baslik: p.baslik, tamamlandi: p.durum === 'tamamlandi' })),
+    bu_hafta: weekPlan
+      ? {
+          baslik: weekPlan.baslik,
+          proje: weekPlan.proje || null,
+          acik_maddeler: openItemsOfWeek(weekPlan, state.tamamlanan || {}),
+          hafif: !!weekPlan.hafif,
+        }
+      : null,
   };
 }
 

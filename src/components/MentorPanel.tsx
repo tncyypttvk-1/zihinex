@@ -1,19 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, GraduationCap, Loader2, Plus, Check, RefreshCw, Volume2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, GraduationCap, Loader2, Plus, Check, RefreshCw, Volume2, FolderGit2 } from 'lucide-react';
 import { PinItem } from '../types/zihinex';
 import { loadMentorState, saveMentorState } from '../lib/db';
 import {
-  DEFAULT_MENTOR_STATE,
   MentorCategory,
   MentorState,
   MentorTask,
   buildMentorPayload,
+  computeBusySlots,
   getCurrentPhase,
   getMentorWeek,
   mentorTaskToPin,
+  normalizeMentorState,
   requestMentorDailyPlan,
   requestMentorRevision,
+  scheduleMentorTasks,
 } from '../lib/mentor';
+import { MENTOR_PROJELER, taskKey, weekProgress, weekRangeLabel } from '../lib/mentorProgram';
 import { toIstanbulDateKey } from '../lib/recurrence';
 
 interface MentorPanelProps {
@@ -48,7 +51,14 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
   const today = toIstanbulDateKey(nowMs);
 
   useEffect(() => {
-    loadMentorState<MentorState>(DEFAULT_MENTOR_STATE).then(setState).catch(() => setState(DEFAULT_MENTOR_STATE));
+    loadMentorState<Partial<MentorState> | null>(null)
+      .then((raw) => {
+        const next = normalizeMentorState(raw);
+        setState(next);
+        // Eski programdan yeni programa taşındıysa hemen kaydet
+        if (!raw || raw.plan_surumu !== next.plan_surumu) saveMentorState(next).catch(() => undefined);
+      })
+      .catch(() => setState(normalizeMentorState(null)));
   }, []);
 
   const update = async (next: MentorState) => {
@@ -75,6 +85,33 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
   const added = new Set(state?.eklenen_gorevler[today] || []);
   const week = state ? getMentorWeek(state, today) : 1;
   const phase = state ? getCurrentPhase(state, today) : null;
+  const [viewWeek, setViewWeek] = useState<number | null>(null);
+  const shownWeekNo = viewWeek ?? week;
+  const weekPlan = state?.haftalar.find((h) => h.hafta === shownWeekNo) || null;
+  const lastWeek = state?.haftalar.length ? state.haftalar[state.haftalar.length - 1].hafta : 1;
+  const tamamlanan = state?.tamamlanan || {};
+  const progress = weekPlan ? weekProgress(weekPlan, tamamlanan) : { bitti: 0, toplam: 0 };
+
+  const toggleDone = (key: string) => {
+    if (!state) return;
+    update({ ...state, tamamlanan: { ...state.tamamlanan, [key]: !state.tamamlanan[key] } });
+  };
+
+  const addProgramItem = async (text: string, isProject: boolean) => {
+    const fromMin = (() => {
+      const d = new Date(nowMs);
+      const hhmm = d.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit', hour12: false });
+      const [h, m] = hhmm.split(':').map(Number);
+      return (h || 0) * 60 + (m || 0) + 15;
+    })();
+    const [task] = scheduleMentorTasks(
+      [{ baslik: text.slice(0, 120), kategori: isProject ? 'proje' : 'teknik', dakika: isProject ? 90 : 60, aciklama: `Hafta ${shownWeekNo}: ${weekPlan?.baslik || ''}` }],
+      computeBusySlots(todayPins, today),
+      fromMin
+    );
+    await addTasks([task]);
+  };
+
   const notAdded = useMemo(() => (plan ? plan.gorevler.filter((g) => !added.has(g.baslik)) : []), [plan, state]);
 
   const handlePlan = async () => {
@@ -250,6 +287,94 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
                 <p className="text-[11px] text-[#9F7A00]">Gemini’ye ulaşılamadı, haftalık ritme göre yerel plan gösteriliyor.</p>
               )}
             </>
+          )}
+
+          {weekPlan && (
+            <div className="rounded-[6px] bg-white dark:bg-[#262625] border border-[#E9E9E7] dark:border-[#333332] px-2.5 py-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[#37352F] dark:text-[#EDEDEC]">Haftalık program</span>
+                <span className="text-[11px] text-[#787774] whitespace-nowrap">
+                  Hf {shownWeekNo}/{lastWeek} · {weekRangeLabel(state.baslangic_tarihi, shownWeekNo)}
+                </span>
+                {shownWeekNo === week && <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#FBF3DB] text-[#9F7A00] dark:bg-[#3D3417] dark:text-[#E8C766]">bu hafta</span>}
+                <span className="ml-auto text-[11px] text-[#787774] tabular-nums whitespace-nowrap">{progress.bitti}/{progress.toplam}</span>
+                <button type="button" aria-label="Önceki hafta" disabled={shownWeekNo <= 1} onClick={() => setViewWeek(Math.max(1, shownWeekNo - 1))} className="p-0.5 rounded text-[#787774] hover:bg-[#F7F7F5] dark:hover:bg-[#2C2C2B] disabled:opacity-30">
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button type="button" aria-label="Sonraki hafta" disabled={shownWeekNo >= lastWeek} onClick={() => setViewWeek(Math.min(lastWeek, shownWeekNo + 1))} className="p-0.5 rounded text-[#787774] hover:bg-[#F7F7F5] dark:hover:bg-[#2C2C2B] disabled:opacity-30">
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="h-1 rounded-full bg-[#F1F1EF] dark:bg-[#333332] mt-1.5 overflow-hidden">
+                <div className="h-full bg-[#448361] transition-all" style={{ width: `${progress.toplam ? (progress.bitti / progress.toplam) * 100 : 0}%` }} />
+              </div>
+              <p className="text-sm font-medium text-[#37352F] dark:text-[#EDEDEC] mt-1.5">
+                {weekPlan.baslik}
+                {weekPlan.hafif && <span className="ml-1.5 text-[10px] font-normal px-1.5 py-0.5 rounded bg-[#F1F1EF] dark:bg-[#333332] text-[#787774]">hafif</span>}
+              </p>
+              <ul className="mt-1 space-y-0.5">
+                {[
+                  ...(weekPlan.proje ? [{ key: taskKey(shownWeekNo, 'p'), text: weekPlan.proje, isProject: true }] : []),
+                  ...weekPlan.gorevler.map((g, i) => ({ key: taskKey(shownWeekNo, i), text: g, isProject: false })),
+                ].map((item) => {
+                  const done = !!tamamlanan[item.key];
+                  const isAdded = added.has(item.text.slice(0, 120));
+                  return (
+                    <li key={item.key} className="flex items-start gap-2 group">
+                      <input
+                        type="checkbox"
+                        checked={done}
+                        onChange={() => toggleDone(item.key)}
+                        className="mt-0.5 w-3.5 h-3.5 accent-[#448361] cursor-pointer shrink-0"
+                        aria-label={item.text}
+                      />
+                      <span className={`text-xs flex-1 min-w-0 ${done ? 'line-through text-[#9B9A97]' : 'text-[#37352F] dark:text-[#EDEDEC]'}`}>
+                        {item.isProject && (
+                          <span className={`mr-1 text-[10px] px-1.5 py-0.5 rounded ${KATEGORI_STIL.proje}`}>
+                            <FolderGit2 className="inline w-3 h-3 -mt-0.5 mr-0.5" />
+                            proje
+                          </span>
+                        )}
+                        {item.text}
+                      </span>
+                      {!done && shownWeekNo === week && (
+                        <button
+                          type="button"
+                          onClick={() => addProgramItem(item.text, item.isProject)}
+                          disabled={isAdded}
+                          title="Takvimdeki ilk boşluğa Bugün'e ekle"
+                          className="shrink-0 inline-flex items-center gap-0.5 text-[11px] text-[#787774] hover:text-[#2383E2] disabled:opacity-60"
+                        >
+                          {isAdded ? <Check className="w-3 h-3 text-[#448361]" /> : <Plus className="w-3 h-3" />}
+                          {isAdded ? 'Eklendi' : 'Bugün'}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <details className="mt-2">
+                <summary className="text-[11px] font-medium text-[#787774] cursor-pointer hover:text-[#37352F] dark:hover:text-[#EDEDEC]">
+                  Nisan’a kadar projeler ({MENTOR_PROJELER.filter((p) => tamamlanan[taskKey(p.bitis_hafta, 'p')]).length}/{MENTOR_PROJELER.length})
+                </summary>
+                <ul className="mt-1.5 space-y-1">
+                  {MENTOR_PROJELER.map((p) => {
+                    const done = !!tamamlanan[taskKey(p.bitis_hafta, 'p')];
+                    return (
+                      <li key={p.repo} className="text-xs">
+                        <button type="button" onClick={() => setViewWeek(p.bitis_hafta)} className="text-left w-full hover:text-[#2383E2]">
+                          <span className={`font-medium ${done ? 'text-[#448361]' : 'text-[#37352F] dark:text-[#EDEDEC]'}`}>
+                            {done ? '✓ ' : ''}
+                            {p.ad}
+                          </span>
+                          <span className="text-[#787774]"> · Hf {p.bitis_hafta} ({weekRangeLabel(state.baslangic_tarihi, p.bitis_hafta)}) — {p.ozet}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            </div>
           )}
 
           <div className="flex gap-2 items-center">

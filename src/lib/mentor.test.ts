@@ -5,11 +5,15 @@ import {
   deterministicMentorPlan,
   getCurrentPhase,
   getMentorWeek,
+  buildMentorPayload,
+  getWeekPlan,
   mentorTaskToPin,
+  normalizeMentorState,
   sanitizeMentorPlan,
   scheduleMentorTasks,
 } from './mentor';
 import { PinItem } from '../types/zihinex';
+import { MENTOR_HAFTALAR, MENTOR_PROJELER, openItemsOfWeek, taskKey, weekProgress, weekRangeLabel, weekStartDate } from './mentorProgram';
 
 console.log('--- Running Mentor Tests (node:assert) ---');
 
@@ -111,4 +115,59 @@ const bootcampPin = {
   console.log('✓ Test 6: görev → kayıt dönüşümü passed');
 }
 
-console.log('--- All 6 Mentor Tests Passed Successfully! ---');
+// Test 7: haftalık program Nisan sonuna kadar kesintisiz, her proje bir teslim haftasına bağlı
+{
+  assert.equal(MENTOR_HAFTALAR.length, 22);
+  MENTOR_HAFTALAR.forEach((h, i) => assert.equal(h.hafta, i + 1));
+  assert.equal(weekStartDate('2026-11-30', 2), '2026-12-07');
+  assert.equal(weekStartDate('2026-11-30', 22), '2027-04-26');
+  assert.equal(weekRangeLabel('2026-11-30', 22), '26 Nis – 2 May');
+  for (const p of MENTOR_PROJELER) assert.ok(MENTOR_HAFTALAR[p.bitis_hafta - 1].proje, `${p.ad} teslim haftasında proje adımı yok`);
+  const last = DEFAULT_MENTOR_STATE.fazlar[DEFAULT_MENTOR_STATE.fazlar.length - 1];
+  assert.equal(last.bitis_hafta, 22);
+  assert.equal(getWeekPlan(DEFAULT_MENTOR_STATE, '2026-12-09')?.hafta, 2);
+  console.log('✓ Test 7: haftalık program yapısı passed');
+}
+
+// Test 8: tamamlanma, açık maddeler ve eski durumun taşınması
+{
+  const w = MENTOR_HAFTALAR[1];
+  const done = { [taskKey(2, 'p')]: true, [taskKey(2, 0)]: true };
+  assert.deepEqual(weekProgress(w, done), { bitti: 2, toplam: w.gorevler.length + 1 });
+  const open = openItemsOfWeek(w, done);
+  assert.equal(open.length, w.gorevler.length - 1);
+  assert.ok(!open.some((m) => m.startsWith('Proje:')));
+  assert.ok(openItemsOfWeek(w, {})[0].startsWith('Proje:'));
+
+  const old = { ...DEFAULT_MENTOR_STATE, fazlar: [DEFAULT_MENTOR_STATE.fazlar[0]], hayat_notlari: [{ tarih: '2026-12-01', metin: 'vize' }] } as any;
+  delete old.plan_surumu;
+  delete old.haftalar;
+  delete old.tamamlanan;
+  const migrated = normalizeMentorState(old);
+  assert.equal(migrated.fazlar.length, 5);
+  assert.equal(migrated.haftalar.length, 22);
+  assert.deepEqual(migrated.tamamlanan, {});
+  assert.equal(migrated.hayat_notlari.length, 1);
+  const kept = normalizeMentorState({ ...DEFAULT_MENTOR_STATE, tamamlanan: { '2:0': true } });
+  assert.equal(kept.tamamlanan['2:0'], true);
+  assert.equal(normalizeMentorState(null).haftalar.length, 22);
+  console.log('✓ Test 8: tamamlanma ve taşıma passed');
+}
+
+// Test 9: istek ve yerel plan bu haftanın programını kullanır
+{
+  const st = { ...DEFAULT_MENTOR_STATE, tamamlanan: { [taskKey(2, 'p')]: true } };
+  const nowMs = Date.parse('2026-12-08T09:00:00+03:00');
+  const payload = buildMentorPayload(st, [], [], nowMs);
+  assert.equal(payload.hafta, 2);
+  assert.equal(payload.bu_hafta?.baslik, MENTOR_HAFTALAR[1].baslik);
+  assert.equal(payload.bu_hafta?.acik_maddeler[0], MENTOR_HAFTALAR[1].gorevler[0]);
+  const plan = deterministicMentorPlan(DEFAULT_MENTOR_STATE, '2026-12-08', [], 9 * 60);
+  assert.ok(plan.gorevler[0].baslik.startsWith('Proje:'));
+  assert.equal(plan.gorevler[0].kategori, 'proje');
+  const hafif = deterministicMentorPlan(DEFAULT_MENTOR_STATE, '2027-01-19', [], 9 * 60);
+  assert.ok(hafif.gorevler[0].dakika <= 45);
+  console.log('✓ Test 9: haftalık program plana yansıyor passed');
+}
+
+console.log('--- All 9 Mentor Tests Passed Successfully! ---');
