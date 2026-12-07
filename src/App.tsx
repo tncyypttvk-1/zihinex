@@ -120,6 +120,7 @@ import { SidePeekPanel } from './components/SidePeekPanel';
 import { CalendarView } from './components/CalendarView';
 import { CountdownWindow } from './components/CountdownWindow';
 import { BackupModal, BackupModalTab } from './components/BackupModal';
+import { applyZihinexTheme, getThemeById, KLASIK_ID } from './lib/themes';
 import { GoogleCalendarModal } from './components/GoogleCalendarModal';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { NotebookScannerModal } from './components/NotebookScannerModal';
@@ -494,15 +495,15 @@ export default function App() {
     }
   }, [settings.tema, nowMs]);
 
-  // Sync dark theme class on <html>
+  // Katalog teması seçiliyse onun modu (açık/koyu) geçerlidir; değilse klasik mod
+  const catalogTheme = getThemeById(settings.tema_id);
+  const isDarkTheme = catalogTheme ? catalogTheme.mode === 'dark' : effectiveTheme === 'koyu';
+
+  // <html> üzerine dark sınıfı + katalog teması (data-zx-theme, --zx-* değişkenleri)
   useEffect(() => {
-    const root = document.documentElement;
-    if (effectiveTheme === 'koyu') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  }, [effectiveTheme]);
+    if (isLoading) return; // IndexedDB yüklenene kadar main.tsx'teki önbellek teması kalsın
+    applyZihinexTheme(settings.tema_id, effectiveTheme);
+  }, [settings.tema_id, effectiveTheme, isLoading]);
 
   const updateSettings = useCallback(
     async (partial: Partial<AppSettings>) => {
@@ -2022,7 +2023,7 @@ export default function App() {
 
   return (
     <div
-      className="h-screen w-screen flex flex-col bg-[#FBFBFA] dark:bg-[#191919] text-[#37352F] dark:text-[#EDEDEC] overflow-hidden select-none"
+      className="zx-app-root h-screen w-screen flex flex-col bg-[#FBFBFA] dark:bg-[#191919] text-[#37352F] dark:text-[#EDEDEC] overflow-hidden select-none"
       onClick={() => {
         if (openSnoozePinId) setOpenSnoozePinId(null);
         if (openCountdownMenuKey) setOpenCountdownMenuKey(null);
@@ -2079,7 +2080,7 @@ export default function App() {
                         : settings.tema === 'acik'
                         ? 'koyu'
                         : 'otomatik';
-                    updateSettings({ tema: next });
+                    updateSettings({ tema: next, tema_id: KLASIK_ID });
                   }}
                   className="p-1.5 rounded-[6px] text-[#787774] hover:text-[#37352F] dark:hover:text-[#EDEDEC] hover:bg-[#EFEFED] dark:hover:bg-[#2C2C2B] transition-colors"
                   title={
@@ -3423,7 +3424,7 @@ export default function App() {
                 }
                 onSelectPin={handleSelectAndFlyToPin}
                 onDoubleClickMapCreatePin={handleDoubleClickMapCreatePin}
-                darkMode={effectiveTheme === 'koyu'}
+                darkMode={isDarkTheme}
                 showRecurringFilterToggle={true}
                 showRecurringPins={showRecurringOnMap}
                 onToggleShowRecurringPins={handleToggleShowRecurringOnMap}

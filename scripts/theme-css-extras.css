@@ -1,0 +1,118 @@
+
+/* ======================================================================
+   Elle yazılmış katman: buton metinleri, kartlar, cam, brutal, köşe, yazı
+   ====================================================================== */
+
+/* Vurgu dolgulu butonlarda metin rengi (açık vurgu → koyu yazı otomatik) */
+html[data-zx-theme] .bg-\[\#2383E2\].text-white,
+html[data-zx-theme] .bg-\[\#37352F\].text-white,
+html.dark[data-zx-theme] .dark\:bg-\[\#EDEDEC\].dark\:text-\[\#191919\] {
+  color: var(--zx-on-accent);
+}
+html[data-zx-theme] .hover\:bg-\[\#2383E2\]:hover,
+html[data-zx-theme] .bg-\[\#2383E2\].hover\:opacity-90:hover,
+html[data-zx-theme] .bg-\[\#37352F\].hover\:opacity-90:hover {
+  background-color: var(--zx-accent-hover);
+  opacity: 1;
+}
+
+/* Koyu temalarda beyaz kartlar/girdiler zeminle aynı tona düşmesin: yüzey rengi */
+html.dark[data-zx-theme] .bg-white.dark\:bg-\[\#191919\],
+html.dark[data-zx-theme] .bg-white.dark\:bg-\[\#202020\] {
+  background-color: var(--zx-card);
+}
+
+/* Metin seçimi */
+html[data-zx-theme] ::selection {
+  background: color-mix(in srgb, var(--zx-accent) 28%, transparent);
+}
+
+/* Kaydırma çubukları */
+html[data-zx-theme] * {
+  scrollbar-color: color-mix(in srgb, var(--zx-text) 22%, transparent) transparent;
+}
+
+/* --- Köşe yuvarlaklığı (temaya göre) --- */
+html[data-zx-theme] .rounded-\[6px\],
+html[data-zx-theme] .rounded-lg,
+html[data-zx-theme] .rounded-\[8px\] {
+  border-radius: var(--zx-radius);
+}
+html[data-zx-theme] .rounded-\[5px\],
+html[data-zx-theme] .rounded-\[4px\] {
+  border-radius: calc(var(--zx-radius) * 0.7);
+}
+html[data-zx-theme] .rounded {
+  border-radius: calc(var(--zx-radius) * 0.5);
+}
+
+/* --- Cam (glass) temaları --- */
+html[data-zx-style~='glass'] .zx-app-root {
+  background-image: var(--zx-gradient);
+  background-attachment: fixed;
+}
+html[data-zx-style~='glass'] body {
+  background-image: var(--zx-gradient);
+}
+/* Kenar çubuğu, modallar ve paneller: buzlu cam efekti */
+html[data-zx-style~='glass'] .bg-\[\#F7F7F5\],
+html[data-zx-style~='glass'] .bg-\[\#FBFBFA\]:not(.zx-app-root),
+html.dark[data-zx-style~='glass'] .dark\:bg-\[\#202020\],
+html.dark[data-zx-style~='glass'] .dark\:bg-\[\#262625\] {
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+/* Uygulamanın ana zemini degradeyi göstersin diye saydam */
+html[data-zx-style~='glass'] .zx-app-root.bg-\[\#FBFBFA\],
+html.dark[data-zx-style~='glass'] .zx-app-root.dark\:bg-\[\#191919\] {
+  background-color: var(--zx-bg);
+}
+html[data-zx-style~='glass'] .shadow-xl,
+html[data-zx-style~='glass'] .shadow-lg {
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* --- Neo Brutal / Retro Grid --- */
+html[data-zx-style~='brutal'] .border {
+  border-width: 2px;
+}
+html[data-zx-style~='brutal'] .shadow-xs,
+html[data-zx-style~='brutal'] .shadow-sm,
+html[data-zx-style~='brutal'] .shadow,
+html[data-zx-style~='brutal'] .shadow-md,
+html[data-zx-style~='brutal'] .shadow-lg,
+html[data-zx-style~='brutal'] .shadow-xl {
+  box-shadow: 4px 4px 0 0 var(--zx-text);
+}
+html[data-zx-style~='brutal'] .bg-\[\#2383E2\],
+html[data-zx-style~='brutal'] .bg-\[\#37352F\] {
+  box-shadow: 2px 2px 0 0 var(--zx-text);
+  border: 2px solid var(--zx-text);
+}
+
+/* --- Tipografi --- */
+html[data-zx-font='serif-head'] h1,
+html[data-zx-font='serif-head'] h2,
+html[data-zx-font='serif-head'] h3,
+html[data-zx-font='serif-head'] .text-xl.font-bold,
+html[data-zx-font='serif-head'] .text-2xl {
+  font-family: 'Source Serif 4', 'Iowan Old Style', Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+html[data-zx-font='mono'] body,
+html[data-zx-font='mono'] button,
+html[data-zx-font='mono'] input,
+html[data-zx-font='mono'] textarea,
+html[data-zx-font='mono'] select {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: -0.01em;
+}
+
+/* Tema değişiminde yumuşak geçiş (hareket azaltma tercihine saygılı) */
+@media (prefers-reduced-motion: no-preference) {
+  html.zx-theme-transition,
+  html.zx-theme-transition * {
+    transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease !important;
+  }
+}

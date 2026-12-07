@@ -86,6 +86,26 @@ export const CountdownWindow: React.FC<CountdownWindowProps> = ({
           }
         });
 
+        // Ana penceredeki temayı (dark sınıfı, data-zx-*, --zx-* değişkenleri) PiP'e yansıt ve senkron tut
+        const syncThemeToPip = () => {
+          const src = document.documentElement;
+          const dst = pipWindow.document.documentElement;
+          dst.className = src.className;
+          ['data-zx-theme', 'data-zx-style', 'data-zx-font'].forEach((a) => {
+            const v = src.getAttribute(a);
+            if (v) dst.setAttribute(a, v);
+            else dst.removeAttribute(a);
+          });
+          dst.setAttribute('style', src.getAttribute('style') || '');
+        };
+        syncThemeToPip();
+        const themeObserver = new MutationObserver(syncThemeToPip);
+        themeObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['class', 'style', 'data-zx-theme', 'data-zx-style', 'data-zx-font'],
+        });
+        pipWindow.addEventListener('pagehide', () => themeObserver.disconnect());
+
         pipWindow.document.title = 'Zihinex — Canlı Geri Sayım';
         const mountNode = pipWindow.document.createElement('div');
         mountNode.className = 'h-full w-full bg-[#FBFBFA] text-[#37352F]';
