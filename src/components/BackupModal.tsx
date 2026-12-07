@@ -39,6 +39,8 @@ import {
 } from '../lib/yetkinlikler';
 import { WorkoutEditor } from './WorkoutEditor';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { ThemePicker } from './ThemePicker';
+import { getThemeById } from '../lib/themes';
 import { User } from 'firebase/auth';
 
 export type BackupModalTab =
@@ -327,7 +329,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl rounded-[6px] bg-[#FBFBFA] dark:bg-[#202020] border border-[#E9E9E7] dark:border-[#2F2F2F] shadow-xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div className="w-full max-w-2xl rounded-[6px] bg-[#FBFBFA] dark:bg-[#202020] border border-[#E9E9E7] dark:border-[#2F2F2F] shadow-xl overflow-hidden flex flex-col max-h-[88vh]">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-[#E9E9E7] dark:border-[#2F2F2F] flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -438,9 +440,9 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                 {/* Aydınlık Mod */}
                 <button
                   type="button"
-                  onClick={() => onUpdateSettings?.({ tema: 'acik' })}
+                  onClick={() => onUpdateSettings?.({ tema: 'acik', tema_id: 'klasik' })}
                   className={`p-3.5 rounded-xl border text-left transition-all relative flex flex-col justify-between h-32 ${
-                    settings.tema === 'acik'
+                    settings.tema === 'acik' && !getThemeById(settings.tema_id)
                       ? 'border-[#2383E2] bg-[#F4F9FD] dark:bg-[#1A2633] ring-2 ring-[#2383E2]/30 shadow-xs'
                       : 'border-[#E9E9E7] dark:border-[#333332] bg-white dark:bg-[#202020] hover:border-[#2383E2]/50'
                   }`}
@@ -449,7 +451,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                     <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] text-[#EA580C] flex items-center justify-center">
                       <Sun className="w-4 h-4" />
                     </div>
-                    {settings.tema === 'acik' && (
+                    {settings.tema === 'acik' && !getThemeById(settings.tema_id) && (
                       <Check className="w-4 h-4 text-[#2383E2] stroke-[3]" />
                     )}
                   </div>
@@ -466,9 +468,9 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                 {/* Karanlık Mod */}
                 <button
                   type="button"
-                  onClick={() => onUpdateSettings?.({ tema: 'koyu' })}
+                  onClick={() => onUpdateSettings?.({ tema: 'koyu', tema_id: 'klasik' })}
                   className={`p-3.5 rounded-xl border text-left transition-all relative flex flex-col justify-between h-32 ${
-                    settings.tema === 'koyu'
+                    settings.tema === 'koyu' && !getThemeById(settings.tema_id)
                       ? 'border-[#2383E2] bg-[#F4F9FD] dark:bg-[#1A2633] ring-2 ring-[#2383E2]/30 shadow-xs'
                       : 'border-[#E9E9E7] dark:border-[#333332] bg-white dark:bg-[#202020] hover:border-[#2383E2]/50'
                   }`}
@@ -477,7 +479,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                     <div className="w-8 h-8 rounded-lg bg-[#2A2A2E] text-[#EDEDEC] flex items-center justify-center">
                       <Moon className="w-4 h-4" />
                     </div>
-                    {settings.tema === 'koyu' && (
+                    {settings.tema === 'koyu' && !getThemeById(settings.tema_id) && (
                       <Check className="w-4 h-4 text-[#2383E2] stroke-[3]" />
                     )}
                   </div>
@@ -494,9 +496,9 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                 {/* Otomatik Mod */}
                 <button
                   type="button"
-                  onClick={() => onUpdateSettings?.({ tema: 'otomatik' })}
+                  onClick={() => onUpdateSettings?.({ tema: 'otomatik', tema_id: 'klasik' })}
                   className={`p-3.5 rounded-xl border text-left transition-all relative flex flex-col justify-between h-32 ${
-                    settings.tema === 'otomatik'
+                    settings.tema === 'otomatik' && !getThemeById(settings.tema_id)
                       ? 'border-[#2383E2] bg-[#F4F9FD] dark:bg-[#1A2633] ring-2 ring-[#2383E2]/30 shadow-xs'
                       : 'border-[#E9E9E7] dark:border-[#333332] bg-white dark:bg-[#202020] hover:border-[#2383E2]/50'
                   }`}
@@ -505,7 +507,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                     <div className="w-8 h-8 rounded-lg bg-[#EEF2FF] dark:bg-[#2E3354] text-[#4F46E5] dark:text-[#818CF8] flex items-center justify-center">
                       <Sparkles className="w-4 h-4" />
                     </div>
-                    {settings.tema === 'otomatik' && (
+                    {settings.tema === 'otomatik' && !getThemeById(settings.tema_id) && (
                       <Check className="w-4 h-4 text-[#2383E2] stroke-[3]" />
                     )}
                   </div>
@@ -520,6 +522,11 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                 </button>
               </div>
 
+              {/* 30 temalık koleksiyon (Zihinex Tema Kataloğu) */}
+              {onUpdateSettings && (
+                <ThemePicker settings={settings} onChange={onUpdateSettings} />
+              )}
+
               {/* Status and Information Box */}
               <div className="p-3.5 rounded-xl bg-[#F7F7F5] dark:bg-[#262625] border border-[#E9E9E7] dark:border-[#333332] space-y-2">
                 <div className="flex items-center gap-2">
@@ -527,7 +534,9 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                     Aktif Tema Durumu:
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E7F3F8] dark:bg-[#1E3240] text-[#2383E2] dark:text-[#6EB5FF]">
-                    {settings.tema === 'otomatik'
+                    {getThemeById(settings.tema_id)
+                      ? `Koleksiyon: ${getThemeById(settings.tema_id)!.ad}`
+                      : settings.tema === 'otomatik'
                       ? 'Otomatik (Gündüz 07:00–19:00 Beyaz / Gece 19:00–07:00 Siyah)'
                       : settings.tema === 'acik'
                       ? 'Sabit Aydınlık Mod (Beyaz)'

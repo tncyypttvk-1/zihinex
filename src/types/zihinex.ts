@@ -224,6 +224,8 @@ export type ThemeMode = 'acik' | 'koyu' | 'otomatik';
 
 export interface AppSettings {
   tema: ThemeMode;
+  /** Katalog teması (30 tema). 'klasik' = yalnızca açık/koyu/otomatik mod. Bkz. src/lib/themes.ts */
+  tema_id?: string;
   son_yedek_tarihi: string | null;
   geri_sayim_penceresi_acik: boolean;
   kenar_cubugu_dar: boolean;

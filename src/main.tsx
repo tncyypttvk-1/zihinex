@@ -1,6 +1,11 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import './themes.css';
+import { applyCachedTheme } from './lib/themes';
+
+// Seçili temayı ilk karede uygula (IndexedDB yüklenene kadar yanıp sönmeyi önler)
+applyCachedTheme();
 
 // Google Maps Platform Tier-1 Quota & Auth Listener (Demo Key Defense)
 (window as any).gm_authFailure = () => {

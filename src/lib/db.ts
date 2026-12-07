@@ -49,6 +49,7 @@ export const CURRENT_DATA_VERSION = 4;
 
 const DEFAULT_SETTINGS: AppSettings = {
   tema: 'otomatik',
+  tema_id: 'klasik',
   son_yedek_tarihi: new Date().toISOString(),
   geri_sayim_penceresi_acik: false,
   kenar_cubugu_dar: false,
