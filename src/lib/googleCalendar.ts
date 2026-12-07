@@ -13,6 +13,11 @@ import {
   PinLocation,
   PriorityLevel,
 } from '../types/zihinex';
+import {
+  calendarDisplayDescription,
+  calendarDisplayTitle,
+  isCalendarMaskedPin,
+} from './formatters';
 import { matchFallbackIstanbulPlace } from './parser';
 
 export const SCOPES = [
@@ -608,28 +613,33 @@ function buildGoogleCalendarEventPayload(pin: PinItem) {
       ? pin.zaman.bitis
       : new Date(startMs + 60 * 60 * 1000).toISOString();
 
+  const masked = isCalendarMaskedPin(pin);
+  const displayTitle = calendarDisplayTitle(pin);
+
   const tagStr =
-    pin.etiketler.length > 0
+    !masked && pin.etiketler.length > 0
       ? `\n\nEtiketler: ${pin.etiketler.map((t) => `#${t}`).join(' ')}`
       : '';
   const peopleStr =
-    pin.kisiler.length > 0
+    !masked && pin.kisiler.length > 0
       ? `\nKatılımcılar: ${pin.kisiler.join(', ')}`
       : '';
-  const priorityStr = pin.oncelik
-    ? `\n[Zihinex Öncelik: ${pin.oncelik}]`
-    : '';
+  const priorityStr =
+    !masked && pin.oncelik ? `\n[Zihinex Öncelik: ${pin.oncelik}]` : '';
 
-  const description = `${pin.not || ''}${peopleStr}${tagStr}${priorityStr}`.trim();
+  const baseDesc = calendarDisplayDescription(pin);
+  const description = masked
+    ? ''
+    : `${baseDesc}${peopleStr}${tagStr}${priorityStr}`.trim();
 
   const rruleClean = (pin.rrule || pin.tekrar?.rrule || '')
     .trim()
     .replace(/^RRULE:/i, '');
 
   return {
-    summary: `${pin.emoji} ${pin.baslik}`.trim(),
+    summary: masked ? displayTitle : `${pin.emoji} ${displayTitle}`.trim(),
     location:
-      pin.konum.baglanti_url || pin.konum.metin || undefined,
+      masked ? undefined : pin.konum.baglanti_url || pin.konum.metin || undefined,
     description,
     start: {
       dateTime: new Date(startIso).toISOString(),

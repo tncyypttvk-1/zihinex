@@ -140,12 +140,15 @@ export interface PinItem {
   fotograflar?: PinPhoto[];
   taranan_metin?: string | null; // OCR transcript included in search
   islenmemis_sayfa?: boolean; // True when added to Inbox as an unprocessed notebook page
+  ai_eng_item_id?: string; // Optional link to UserProgram ProgramItem.id for two-way completion sync
 
   // Transient runtime fields populated when expanding a recurring PinItem for a specific date:
   _tekrar_tarihi?: string; // "YYYY-MM-DD" of this virtual occurrence
   _orijinal_pin_id?: string; // ID of the master PinItem
   _sonraki_tekrar_metni?: string | null; // e.g. "Sonraki: 1 Kasım Salı"
   _bugun_sirasi?: boolean; // True if a recurring item has an occurrence today (used on Map tab)
+  _workout_day_id?: string; // Virtual workout day identifier for CalendarView
+  _workout_date_key?: string; // Virtual workout date key (YYYY-MM-DD)
 }
 
 export type RecurrenceEditScope = 'sadece_bu' | 'bu_ve_sonrakiler' | 'tumu';
@@ -203,6 +206,7 @@ export interface NotebookScanResult {
 }
 
 export type ActiveView =
+  | 'asistan'
   | 'bugun'
   | 'yaklasanlar'
   | 'harita'

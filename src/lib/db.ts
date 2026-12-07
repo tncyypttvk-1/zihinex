@@ -10,12 +10,34 @@ import {
   TypeSource,
 } from '../types/zihinex';
 import { normalizeAllDayBounds } from './countdown';
-import { isValidPinColorKey } from './formatters';
+import {
+  calendarDisplayDescription,
+  calendarDisplayTitle,
+  isCalendarMaskedPin,
+  isValidPinColorKey,
+} from './formatters';
 import {
   determineGoogleAutoPinType,
   extractExplicitPriorityTag,
   mapGoogleColorIdToPinColor,
 } from './googleCalendar';
+import {
+  UserProgram,
+  programiDogrula as dogrulaUserProgram,
+  varsayilanProgram,
+} from './userProgram';
+import {
+  WorkoutProgram,
+  VARSAYILAN_ANTRENMAN,
+  programiDogrula as dogrulaWorkoutProgram,
+  workoutProgramToIcsPins,
+} from './workoutProgram';
+import {
+  YetkinlikDurumuState,
+  varsayilanYetkinlikDurumu,
+  yetkinlikDurumuDogrula,
+} from './yetkinlikler';
+import { toIstanbulDateKey } from './recurrence';
 
 const DB_NAME = 'zihinex_db';
 const DB_VERSION = 3; // Schema version 3 supports Faz 1, Faz 2, and Faz 3 seamlessly
@@ -711,6 +733,10 @@ export function migratePinItem(raw: any): PinItem {
     taranan_metin:
       typeof raw.taranan_metin === 'string' ? raw.taranan_metin : null,
     islenmemis_sayfa: Boolean(raw.islenmemis_sayfa),
+    ai_eng_item_id:
+      typeof raw.ai_eng_item_id === 'string' && raw.ai_eng_item_id.trim()
+        ? raw.ai_eng_item_id.trim()
+        : undefined,
     dataVersion: CURRENT_DATA_VERSION,
   };
 }
@@ -833,23 +859,134 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   });
 }
 
-// Mentor (AI engineer koçu) durumu: yol haritası, hayat notları, son günlük plan.
-// META_STORE'da tutulur; şema sürümü değişmez.
+// Mentor (AI engineer koçu) durumu: hayat notları, son günlük plan, eklenen görevler.
+// META_STORE'da tutulur; eski fazlar alanı kullanılmaz.
 export async function loadMentorState<T>(fallback: T): Promise<T> {
   const db = await openDatabase();
   return new Promise((resolve) => {
     const tx = db.transaction(META_STORE, 'readonly');
     const req = tx.objectStore(META_STORE).get('mentor_state');
-    req.onsuccess = () => resolve(req.result?.value ? { ...fallback, ...req.result.value } : fallback);
+    req.onsuccess = () => {
+      if (req.result?.value) {
+        const merged = { ...fallback, ...req.result.value } as Record<string, unknown>;
+        delete merged.fazlar;
+        resolve(merged as T);
+      } else {
+        resolve(fallback);
+      }
+    };
     req.onerror = () => resolve(fallback);
   });
 }
 
 export async function saveMentorState<T>(state: T): Promise<void> {
   const db = await openDatabase();
+  const clean = { ...(state as Record<string, unknown>) };
+  delete clean.fazlar;
   return new Promise((resolve, reject) => {
     const tx = db.transaction(META_STORE, 'readwrite');
-    const req = tx.objectStore(META_STORE).put({ key: 'mentor_state', value: state });
+    const req = tx.objectStore(META_STORE).put({ key: 'mentor_state', value: clean });
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function loadUserProgram(): Promise<UserProgram> {
+  const db = await openDatabase();
+  return new Promise((resolve) => {
+    const tx = db.transaction(META_STORE, 'readwrite');
+    const store = tx.objectStore(META_STORE);
+    const req = store.get('user_program');
+    req.onsuccess = () => {
+      const val = req.result?.value;
+      if (val) {
+        // Eski 6 haftalık/fazsız geçici şablon ("w1-1") mevcutsa yeni 22 haftalık programa yükselt
+        const isLegacyTempSeed =
+          !Array.isArray(val.fazlar) &&
+          Array.isArray(val.haftalar) &&
+          val.haftalar[0]?.maddeler?.[0]?.id?.startsWith?.('w1-');
+        if (isLegacyTempSeed) {
+          const fresh = varsayilanProgram();
+          store.put({ key: 'user_program', value: fresh });
+          resolve(fresh);
+          return;
+        }
+        resolve(dogrulaUserProgram(val));
+      } else {
+        const initial = varsayilanProgram();
+        store.put({ key: 'user_program', value: initial });
+        resolve(initial);
+      }
+    };
+    req.onerror = () => resolve(varsayilanProgram());
+  });
+}
+
+export async function saveUserProgram(program: UserProgram): Promise<void> {
+  const db = await openDatabase();
+  const clean = dogrulaUserProgram(program);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(META_STORE, 'readwrite');
+    const req = tx.objectStore(META_STORE).put({ key: 'user_program', value: clean });
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function loadYetkinlikDurumu(): Promise<YetkinlikDurumuState> {
+  const db = await openDatabase();
+  return new Promise((resolve) => {
+    const tx = db.transaction(META_STORE, 'readonly');
+    const req = tx.objectStore(META_STORE).get('yetkinlik_durumu');
+    req.onsuccess = () => {
+      if (req.result?.value) {
+        resolve(yetkinlikDurumuDogrula(req.result.value));
+      } else {
+        resolve(varsayilanYetkinlikDurumu());
+      }
+    };
+    req.onerror = () => resolve(varsayilanYetkinlikDurumu());
+  });
+}
+
+export async function saveYetkinlikDurumu(
+  state: YetkinlikDurumuState
+): Promise<void> {
+  const db = await openDatabase();
+  const clean = yetkinlikDurumuDogrula(state);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(META_STORE, 'readwrite');
+    const req = tx.objectStore(META_STORE).put({ key: 'yetkinlik_durumu', value: clean });
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function loadWorkoutProgram(): Promise<WorkoutProgram> {
+  const db = await openDatabase();
+  return new Promise((resolve) => {
+    const tx = db.transaction(META_STORE, 'readwrite');
+    const store = tx.objectStore(META_STORE);
+    const req = store.get('workout_program');
+    req.onsuccess = () => {
+      if (req.result?.value) {
+        resolve(dogrulaWorkoutProgram(req.result.value));
+      } else {
+        const initial = dogrulaWorkoutProgram(VARSAYILAN_ANTRENMAN);
+        store.put({ key: 'workout_program', value: initial });
+        resolve(initial);
+      }
+    };
+    req.onerror = () => resolve(dogrulaWorkoutProgram(VARSAYILAN_ANTRENMAN));
+  });
+}
+
+export async function saveWorkoutProgram(program: WorkoutProgram): Promise<void> {
+  const db = await openDatabase();
+  const clean = dogrulaWorkoutProgram(program);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(META_STORE, 'readwrite');
+    const req = tx.objectStore(META_STORE).put({ key: 'workout_program', value: clean });
     req.onsuccess = () => resolve();
     req.onerror = () => reject(req.error);
   });
@@ -861,11 +998,17 @@ export interface BackupPayload {
   disa_aktarma_tarihi: string;
   kayitlar: PinItem[];
   ayarlar?: Partial<AppSettings>;
+  user_program?: UserProgram;
+  workout_program?: WorkoutProgram;
+  yetkinlik_durumu?: YetkinlikDurumuState;
 }
 
 export function createBackupJson(
   pins: PinItem[],
-  settings: AppSettings
+  settings: AppSettings,
+  userProgram?: UserProgram | null,
+  workoutProgram?: WorkoutProgram | null,
+  yetkinlikDurumu?: YetkinlikDurumuState | null
 ): string {
   const payload: BackupPayload = {
     uygulama: 'Zihinex',
@@ -873,14 +1016,20 @@ export function createBackupJson(
     disa_aktarma_tarihi: new Date().toISOString(),
     kayitlar: pins,
     ayarlar: settings,
+    ...(userProgram ? { user_program: userProgram } : {}),
+    ...(workoutProgram ? { workout_program: workoutProgram } : {}),
+    ...(yetkinlikDurumu ? { yetkinlik_durumu: yetkinlikDurumu } : {}),
   };
   return JSON.stringify(payload, null, 2);
 }
 
 /**
- * Generates an RFC 5545 .ics calendar export string for all dated records.
+ * Generates an RFC 5545 .ics calendar export string for all dated records (plus active workout days).
  */
-export function createIcsExport(pins: PinItem[]): string {
+export function createIcsExport(
+  pins: PinItem[],
+  workoutProgram?: WorkoutProgram | null
+): string {
   const toIcsDate = (iso: string) => {
     const d = new Date(iso);
     return d
@@ -889,18 +1038,28 @@ export function createIcsExport(pins: PinItem[]): string {
       .replace(/\.\d{3}/, '');
   };
 
-  const events = pins
+  const todayKey = toIstanbulDateKey(Date.now());
+  const workoutPins = workoutProgram
+    ? workoutProgramToIcsPins(workoutProgram, todayKey)
+    : [];
+  const combinedPins = [...pins, ...workoutPins];
+
+  const events = combinedPins
     .filter((p) => p.zaman.baslangic && p.durum !== 'arsiv')
     .map((p) => {
       const startIso = p.zaman.baslangic!;
       const endIso =
         p.zaman.bitis ||
         new Date(new Date(startIso).getTime() + 60 * 60 * 1000).toISOString();
-      const locationStr =
-        p.konum.tur === 'cevrimici'
-          ? p.konum.baglanti_url || 'Çevrim İçi'
-          : p.konum.metin || '';
-      const desc = (p.not || '').replace(/\n/g, '\\n');
+      const masked = isCalendarMaskedPin(p);
+      const locationStr = masked
+        ? ''
+        : p.konum.tur === 'cevrimici'
+        ? p.konum.baglanti_url || 'Çevrim İçi'
+        : p.konum.metin || '';
+      const desc = calendarDisplayDescription(p).replace(/\n/g, '\\n');
+      const displayTitle = calendarDisplayTitle(p);
+      const summary = masked ? displayTitle : `${p.emoji} ${displayTitle}`.trim();
 
       const rruleClean = (p.rrule || p.tekrar?.rrule || '').replace(
         /^RRULE:/i,
@@ -914,7 +1073,7 @@ export function createIcsExport(pins: PinItem[]): string {
         `DTSTART:${toIcsDate(startIso)}`,
         `DTEND:${toIcsDate(endIso)}`,
         rruleClean ? `RRULE:${rruleClean}` : '',
-        `SUMMARY:${p.emoji} ${p.baslik}`,
+        `SUMMARY:${summary}`,
         locationStr ? `LOCATION:${locationStr}` : '',
         desc ? `DESCRIPTION:${desc}` : '',
         'END:VEVENT',

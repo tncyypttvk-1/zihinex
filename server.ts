@@ -15,9 +15,12 @@ import {
 import { deterministicScheduleFallback } from './src/lib/aiAssistant.ts';
 import {
   MENTOR_DAILY_PLAN_SCHEMA,
-  MENTOR_REVISION_SCHEMA,
+  MENTOR_PROGRAM_SCHEMA,
+  USER_PROGRAM_REVISION_SCHEMA,
   buildMentorDailyInstruction,
-  buildMentorRevisionInstruction,
+  buildMentorProgramInstruction,
+  buildMentorProgramRevisionInstruction,
+  buildUserProgramRevisionInstruction,
 } from './src/lib/mentorSchema.ts';
 import {
   deterministicParseTurkishCommand,
@@ -419,7 +422,7 @@ async function startServer() {
   const runMentorGemini = async (
     systemInstruction: string,
     contents: string,
-    responseSchema: typeof MENTOR_DAILY_PLAN_SCHEMA
+    responseSchema: any
   ): Promise<any | null> => {
     const geminiApiKey = process.env.GEMINI_API_KEY;
     if (!geminiApiKey || geminiApiKey === 'MY_GEMINI_API_KEY') return null;
@@ -460,12 +463,13 @@ async function startServer() {
       return res.status(429).json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.' });
     }
     const body = req.body || {};
-    if (typeof body.tarih !== 'string' || !body.state || !Array.isArray(body.state.fazlar)) {
+    if (typeof body.tarih !== 'string' || !body.state) {
       return res.status(400).json({ error: 'Eksik mentor isteği.' });
     }
     const result = await runMentorGemini(
       buildMentorDailyInstruction({
         ...body,
+        acik_maddeler: Array.isArray(body.acik_maddeler) ? body.acik_maddeler : [],
         dolu_saatler: Array.isArray(body.dolu_saatler) ? body.dolu_saatler : [],
         dunku_gorevler: Array.isArray(body.dunku_gorevler) ? body.dunku_gorevler : [],
         state: { ...body.state, hayat_notlari: Array.isArray(body.state.hayat_notlari) ? body.state.hayat_notlari : [] },
@@ -477,21 +481,76 @@ async function startServer() {
     return res.json({ ...result, kaynak: 'gemini' });
   });
 
-  app.post('/api/mentor/revise-plan', async (req, res) => {
+  app.post('/api/mentor/revise-user-program', async (req, res) => {
     if (!checkRateLimit(mentorClientIp(req))) {
       return res.status(429).json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.' });
     }
     const body = req.body || {};
-    if (typeof body.not !== 'string' || !body.not.trim() || !body.state || !Array.isArray(body.state.fazlar)) {
-      return res.status(400).json({ error: 'Eksik revizyon isteği.' });
+    if (typeof body.istek !== 'string' || !body.istek.trim() || !body.program) {
+      return res.status(400).json({ error: 'Eksik program revizyon isteği.' });
     }
     const result = await runMentorGemini(
-      buildMentorRevisionInstruction({
-        ...body,
-        state: { ...body.state, hayat_notlari: Array.isArray(body.state.hayat_notlari) ? body.state.hayat_notlari : [] },
+      buildUserProgramRevisionInstruction({
+        istek: body.istek.trim().slice(0, 2000),
+        tarih: typeof body.tarih === 'string' ? body.tarih : new Date().toISOString().slice(0, 10),
+        hafta: Number(body.hafta) || 1,
+        program: body.program,
+        profil: typeof body.profil === 'string' ? body.profil : '',
+        hayat_notlari: Array.isArray(body.hayat_notlari) ? body.hayat_notlari : [],
       }),
-      body.not.trim().slice(0, 2000),
-      MENTOR_REVISION_SCHEMA
+      body.istek.trim().slice(0, 2000),
+      USER_PROGRAM_REVISION_SCHEMA
+    );
+    if (!result) return res.status(204).end();
+    return res.json(result);
+  });
+
+  app.post('/api/mentor/generate-program', async (req, res) => {
+    if (!checkRateLimit(mentorClientIp(req))) {
+      return res.status(429).json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.' });
+    }
+    const body = req.body || {};
+    if (typeof body.planMetni !== 'string' || !body.planMetni.trim()) {
+      return res.status(400).json({ error: 'Plan metni eksik.' });
+    }
+    const result = await runMentorGemini(
+      buildMentorProgramInstruction({
+        planMetni: body.planMetni.trim().slice(0, 3000),
+        gunSayisi: Math.max(1, Math.min(21, Number(body.gunSayisi) || 5)),
+        gunlukDakika: Math.max(30, Math.min(480, Number(body.gunlukDakika) || 180)),
+        baslangicTarihi: typeof body.baslangicTarihi === 'string' ? body.baslangicTarihi : new Date().toISOString().slice(0, 10),
+        simdiSaat: typeof body.simdiSaat === 'string' ? body.simdiSaat : '09:00',
+        busyByDay: body.busyByDay && typeof body.busyByDay === 'object' ? body.busyByDay : {},
+        profil: typeof body.profil === 'string' ? body.profil : '',
+        haftaBilgisi: typeof body.haftaBilgisi === 'string' ? body.haftaBilgisi : '',
+        acikMaddeler: Array.isArray(body.acikMaddeler) ? body.acikMaddeler : [],
+      }),
+      body.planMetni.trim().slice(0, 3000),
+      MENTOR_PROGRAM_SCHEMA
+    );
+    if (!result) return res.status(204).end();
+    return res.json(result);
+  });
+
+  app.post('/api/mentor/revise-program', async (req, res) => {
+    if (!checkRateLimit(mentorClientIp(req))) {
+      return res.status(429).json({ error: 'Çok fazla istek. Lütfen biraz bekleyin.' });
+    }
+    const body = req.body || {};
+    if (!body.program || typeof body.eventDescription !== 'string') {
+      return res.status(400).json({ error: 'Program revizyon verisi eksik.' });
+    }
+    const result = await runMentorGemini(
+      buildMentorProgramRevisionInstruction({
+        program: body.program,
+        eventDescription: body.eventDescription.slice(0, 2000),
+        bugun: typeof body.bugun === 'string' ? body.bugun : new Date().toISOString().slice(0, 10),
+        simdiSaat: typeof body.simdiSaat === 'string' ? body.simdiSaat : '09:00',
+        busyByDay: body.busyByDay && typeof body.busyByDay === 'object' ? body.busyByDay : {},
+        profil: typeof body.profil === 'string' ? body.profil : '',
+      }),
+      body.eventDescription.slice(0, 2000),
+      MENTOR_PROGRAM_SCHEMA
     );
     if (!result) return res.status(204).end();
     return res.json(result);

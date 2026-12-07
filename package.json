@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx src/lib/countdown.test.ts && tsx src/lib/migration.test.ts && tsx src/lib/parser.test.ts && tsx src/lib/mentor.test.ts",
+    "test": "tsx src/lib/countdown.test.ts && tsx src/lib/migration.test.ts && tsx src/lib/parser.test.ts && tsx src/lib/mentor.test.ts && tsx src/lib/workout.test.ts",
     "eval": "tsx scripts/eval.ts"
   },
   "dependencies": {

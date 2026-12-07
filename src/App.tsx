@@ -33,6 +33,7 @@ import {
   Timer,
   Trash2,
   X,
+  Dumbbell,
 } from 'lucide-react';
 import {
   ActiveView,
@@ -49,10 +50,31 @@ import {
   deletePinFromDb,
   loadAllPins,
   loadSettings,
+  loadUserProgram,
+  loadWorkoutProgram,
+  loadYetkinlikDurumu,
   replaceAllPinsInDb,
   savePin,
   saveSettings,
+  saveUserProgram,
+  saveWorkoutProgram,
+  saveYetkinlikDurumu,
 } from './lib/db';
+import {
+  UserProgram,
+  aktifHaftaBul,
+  haftaIlerlemesi,
+  varsayilanProgram,
+} from './lib/userProgram';
+import {
+  YetkinlikDurumuState,
+  varsayilanYetkinlikDurumu,
+} from './lib/yetkinlikler';
+import {
+  VARSAYILAN_ANTRENMAN,
+  WorkoutProgram,
+  sonKayit,
+} from './lib/workoutProgram';
 import {
   buildReminderHistoryKey,
   computeItemCountdown,
@@ -97,14 +119,16 @@ import { MapCanvas } from './components/MapCanvas';
 import { SidePeekPanel } from './components/SidePeekPanel';
 import { CalendarView } from './components/CalendarView';
 import { CountdownWindow } from './components/CountdownWindow';
-import { BackupModal } from './components/BackupModal';
+import { BackupModal, BackupModalTab } from './components/BackupModal';
 import { GoogleCalendarModal } from './components/GoogleCalendarModal';
 import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { NotebookScannerModal } from './components/NotebookScannerModal';
 import { RecurrenceScopeModal } from './components/RecurrenceScopeModal';
 import { SelectFromCalendarModal } from './components/SelectFromCalendarModal';
 import { InboxView } from './components/InboxView';
-import { MentorPanel } from './components/MentorPanel';
+import { AsistanView } from './components/AsistanView';
+import { AiEngTodayCard } from './components/AiEngTodayCard';
+import { WorkoutTodayCard } from './components/WorkoutTodayCard';
 import {
   GmailMessageItem,
   convertGmailMessageToPinItem,
@@ -241,6 +265,28 @@ export default function App() {
   const nowMs = useGlobalTick();
 
   const [pins, setPins] = useState<PinItem[]>([]);
+  const pinsRef = useRef<PinItem[]>([]);
+  pinsRef.current = pins;
+  const [userProgram, setUserProgram] = useState<UserProgram>(varsayilanProgram);
+  const userProgramRef = useRef<UserProgram>(userProgram);
+  userProgramRef.current = userProgram;
+  const [yetkinlikDurumu, setYetkinlikDurumu] = useState<YetkinlikDurumuState>(
+    varsayilanYetkinlikDurumu
+  );
+  const yetkinlikDurumuRef = useRef<YetkinlikDurumuState>(yetkinlikDurumu);
+  yetkinlikDurumuRef.current = yetkinlikDurumu;
+  const [workoutProgram, setWorkoutProgram] = useState<WorkoutProgram>(
+    VARSAYILAN_ANTRENMAN
+  );
+  const [asistanEditFocusSignal, setAsistanEditFocusSignal] = useState<{
+    section: 'program' | 'workout';
+    ts: number;
+  } | null>(null);
+  const [workoutForceExpandTick, setWorkoutForceExpandTick] = useState(0);
+  const [calendarWorkoutDetail, setCalendarWorkoutDetail] = useState<{
+    dayId: string;
+    dateKey: string;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [settings, setSettings] = useState<AppSettings>({
     tema: 'otomatik',
@@ -296,7 +342,7 @@ export default function App() {
     sourcePinId?: string | null;
   }>({ isOpen: false, initialPhoto: null, sourcePinId: null });
 
-  const [activeView, setActiveView] = useState<ActiveView>('bugun');
+  const [activeView, setActiveView] = useState<ActiveView>('asistan');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [selectedOccurrenceDateKey, setSelectedOccurrenceDateKey] = useState<
@@ -330,7 +376,7 @@ export default function App() {
     useState(false);
   const [backupModalState, setBackupModalState] = useState<{
     isOpen: boolean;
-    tab: 'tema' | 'baglantilar' | 'yedekleme' | 'claude' | 'harita_poi';
+    tab: BackupModalTab;
   }>({ isOpen: false, tab: 'tema' });
   const [isGoogleCalendarModalOpen, setIsGoogleCalendarModalOpen] =
     useState(false);
@@ -384,18 +430,30 @@ export default function App() {
       window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
   }, []);
 
-  // Load initial pins and settings from IndexedDB
+  // Load initial pins, settings, userProgram, yetkinlikDurumu and workoutProgram from IndexedDB
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const [loadedPins, loadedSettings] = await Promise.all([
+        const [
+          loadedPins,
+          loadedSettings,
+          loadedUserProg,
+          loadedWorkoutProg,
+          loadedYetkinlik,
+        ] = await Promise.all([
           loadAllPins(),
           loadSettings(),
+          loadUserProgram(),
+          loadWorkoutProgram(),
+          loadYetkinlikDurumu(),
         ]);
         if (!mounted) return;
         setPins(loadedPins);
         setSettings(loadedSettings);
+        setUserProgram(loadedUserProg);
+        setWorkoutProgram(loadedWorkoutProg);
+        setYetkinlikDurumu(loadedYetkinlik);
       } catch (err) {
         console.error('Veritabanı yükleme hatası:', err);
       } finally {
@@ -406,6 +464,14 @@ export default function App() {
       mounted = false;
     };
   }, []);
+
+  const handleUpdateWorkoutProgram = useCallback(
+    async (next: WorkoutProgram) => {
+      setWorkoutProgram(next);
+      await saveWorkoutProgram(next);
+    },
+    []
+  );
 
   // Live calculation of daytime vs nighttime for 'otomatik' mode
   const effectiveTheme: 'acik' | 'koyu' = useMemo(() => {
@@ -491,6 +557,154 @@ export default function App() {
     setLastUndoAction(null);
     await actionToRun.restore();
   }, [lastUndoAction]);
+
+  const handleUpdateUserProgram = useCallback(
+    async (next: UserProgram, undoLabel?: string) => {
+      const prevSnapshot = userProgramRef.current;
+      userProgramRef.current = next;
+      setUserProgram(next);
+      await saveUserProgram(next);
+      if (undoLabel) {
+        registerUndoAction({
+          id: `undo-prog-${Date.now()}`,
+          label: undoLabel,
+          timestamp: Date.now(),
+          restore: async () => {
+            userProgramRef.current = prevSnapshot;
+            setUserProgram(prevSnapshot);
+            await saveUserProgram(prevSnapshot);
+          },
+        });
+      }
+    },
+    [registerUndoAction]
+  );
+
+  const handleUpdateYetkinlikDurumu = useCallback(
+    async (next: YetkinlikDurumuState) => {
+      yetkinlikDurumuRef.current = next;
+      setYetkinlikDurumu(next);
+      await saveYetkinlikDurumu(next);
+    },
+    []
+  );
+
+  const syncProgramFromPinStatus = useCallback(
+    async (pin: PinItem, nextDone: boolean) => {
+      if (pin.durum === 'arsiv') return;
+      const isAiEngTagged = pin.etiketler.some((t) =>
+        toAsciiTagKey(t).startsWith('ai-eng/')
+      );
+      if (!pin.ai_eng_item_id && !isAiEngTagged) return;
+
+      const currProg = userProgramRef.current;
+      let matchedYetkinlikId: string | undefined;
+      let changed = false;
+
+      const nextHaftalar = currProg.haftalar.map((h) => ({
+        ...h,
+        maddeler: h.maddeler.map((m) => {
+          const idMatch = pin.ai_eng_item_id && m.id === pin.ai_eng_item_id;
+          const titleMatch =
+            !pin.ai_eng_item_id &&
+            isAiEngTagged &&
+            m.metin.trim().toLowerCase() === pin.baslik.trim().toLowerCase();
+          if ((idMatch || titleMatch) && m.tamamlandi !== nextDone) {
+            changed = true;
+            if (nextDone && m.yetkinlik_id) matchedYetkinlikId = m.yetkinlik_id;
+            return { ...m, tamamlandi: nextDone };
+          }
+          return m;
+        }),
+      }));
+
+      if (changed) {
+        const nextProg: UserProgram = { ...currProg, haftalar: nextHaftalar };
+        userProgramRef.current = nextProg;
+        setUserProgram(nextProg);
+        await saveUserProgram(nextProg);
+      }
+
+      if (nextDone && matchedYetkinlikId) {
+        const currY = yetkinlikDurumuRef.current;
+        if ((currY.durumlar[matchedYetkinlikId] ?? 0) === 0) {
+          const nextY: YetkinlikDurumuState = {
+            ...currY,
+            durumlar: { ...currY.durumlar, [matchedYetkinlikId]: 1 },
+          };
+          await handleUpdateYetkinlikDurumu(nextY);
+        }
+      }
+    },
+    [handleUpdateYetkinlikDurumu]
+  );
+
+  const handleToggleProgramItem = useCallback(
+    async (weekNo: number, itemId: string, nextDone: boolean) => {
+      const currProg = userProgramRef.current;
+      const targetWeek = currProg.haftalar.find((h) => h.hafta === weekNo);
+      const targetItem = targetWeek?.maddeler.find((m) => m.id === itemId);
+      if (!targetItem) return;
+
+      const nextProg: UserProgram = {
+        ...currProg,
+        haftalar: currProg.haftalar.map((h) =>
+          h.hafta !== weekNo
+            ? h
+            : {
+                ...h,
+                maddeler: h.maddeler.map((m) =>
+                  m.id === itemId ? { ...m, tamamlandi: nextDone } : m
+                ),
+              }
+        ),
+      };
+      await handleUpdateUserProgram(nextProg, 'Program maddesi güncellendi');
+
+      // Two-way sync to linked Bugün/Takvim pins
+      const matchingPins = pinsRef.current.filter((p) => {
+        if (p.durum === 'arsiv' || isRecurringPin(p)) return false;
+        if (p.ai_eng_item_id && p.ai_eng_item_id === itemId) return true;
+        return (
+          p.etiketler.some((t) => toAsciiTagKey(t).startsWith('ai-eng/')) &&
+          p.baslik.trim().toLowerCase() === targetItem.metin.trim().toLowerCase()
+        );
+      });
+
+      if (matchingPins.length > 0) {
+        const updatedPinsMap = new Map<string, PinItem>();
+        const nowIso = new Date().toISOString();
+        for (const p of matchingPins) {
+          const isCurrentlyDone = p.durum === 'tamamlandi';
+          if (isCurrentlyDone === nextDone) continue;
+          const saved = await savePin({
+            ...p,
+            durum: nextDone ? 'tamamlandi' : 'aktif',
+            tamamlanma: nextDone ? nowIso : null,
+            guncelleme: nowIso,
+          });
+          updatedPinsMap.set(saved.id, saved);
+        }
+        if (updatedPinsMap.size > 0) {
+          setPins((prev) =>
+            prev.map((p) => updatedPinsMap.get(p.id) || p)
+          );
+        }
+      }
+
+      // Auto-advance linked competency from "başlanmadı" (0) to "öğreniyorum" (1)
+      if (nextDone && targetItem.yetkinlik_id) {
+        const currY = yetkinlikDurumuRef.current;
+        if ((currY.durumlar[targetItem.yetkinlik_id] ?? 0) === 0) {
+          await handleUpdateYetkinlikDurumu({
+            ...currY,
+            durumlar: { ...currY.durumlar, [targetItem.yetkinlik_id]: 1 },
+          });
+        }
+      }
+    },
+    [handleUpdateUserProgram, handleUpdateYetkinlikDurumu]
+  );
 
   // Global Keyboard Shortcuts
   useEffect(() => {
@@ -599,12 +813,27 @@ export default function App() {
               setPins((curr) =>
                 curr.map((p) => (p.id === restored.id ? restored : p))
               );
+              if (
+                previous.durum === 'tamamlandi' ||
+                previous.durum === 'aktif'
+              ) {
+                void syncProgramFromPinStatus(
+                  restored,
+                  previous.durum === 'tamamlandi'
+                );
+              }
             },
           });
         }
+        if (
+          previous.durum !== saved.durum &&
+          (saved.durum === 'tamamlandi' || saved.durum === 'aktif')
+        ) {
+          void syncProgramFromPinStatus(saved, saved.durum === 'tamamlandi');
+        }
       }
     },
-    [pins, registerUndoAction]
+    [pins, registerUndoAction, syncProgramFromPinStatus]
   );
 
   // Requirement #7 & #8: Smart Update Handler (handles recurring exceptions vs. scope prompt)
@@ -1210,7 +1439,7 @@ export default function App() {
   };
 
   const handleExportIcs = () => {
-    const icsContent = createIcsExport(pins);
+    const icsContent = createIcsExport(pins, workoutProgram);
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1936,9 +2165,15 @@ export default function App() {
             </button>
           </div>
 
-          {/* Primary Navigation Sections: Bugün, ⏳ Yaklaşanlar, Harita, Takvim, Gelen Kutusu */}
+          {/* Primary Navigation Sections: Asistan, Bugün, ⏳ Yaklaşanlar, Harita, Takvim, Gelen Kutusu */}
           <nav className="px-2.5 space-y-0.5">
             {[
+              {
+                id: 'asistan' as ActiveView,
+                label: 'Asistan',
+                icon: Sparkles,
+                count: 0,
+              },
               {
                 id: 'bugun' as ActiveView,
                 label: 'Bugün',
@@ -2190,6 +2425,37 @@ export default function App() {
             </div>
           )}
 
+          {/* View 0: ASİSTAN (Uygulamanın Ana Amacı) */}
+          {activeView === 'asistan' && (
+            <AsistanView
+              todayPins={todayPins}
+              allPins={pins}
+              nowMs={nowMs}
+              strictlyActiveCountdownCount={strictlyActiveCountdowns.length}
+              nearestCountdownText={todaySummaryParts.countdownText}
+              userProgram={userProgram}
+              onUpdateUserProgram={handleUpdateUserProgram}
+              onToggleProgramItem={handleToggleProgramItem}
+              yetkinlikDurumu={yetkinlikDurumu}
+              onUpdateYetkinlikDurumu={handleUpdateYetkinlikDurumu}
+              workoutProgram={workoutProgram}
+              onUpdateWorkoutProgram={handleUpdateWorkoutProgram}
+              editFocusSignal={asistanEditFocusSignal}
+              onAddPins={handleSaveMultiplePins}
+              onUpdatePin={(updated) => handleUpdatePin(updated, undefined, true)}
+              onSelectPin={handleSelectAndFlyToPin}
+              onNavigateView={(view) => setActiveView(view)}
+              onOpenPalette={() => setIsPaletteOpen(true)}
+              onOpenNotebookScanner={() =>
+                setNotebookScannerState({
+                  isOpen: true,
+                  initialPhoto: null,
+                  sourcePinId: null,
+                })
+              }
+            />
+          )}
+
           {/* View 1: BUGÜN (Başlık + Tıklanabilir Sayaç Özeti + Bugünün Görev Listesi) */}
           {activeView === 'bugun' && (
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -2220,6 +2486,37 @@ export default function App() {
                         </>
                       )}
                     </p>
+
+                    {(() => {
+                      const activeBugunWeek = aktifHaftaBul(
+                        userProgram,
+                        toIstanbulDateKey(nowMs)
+                      );
+                      if (!activeBugunWeek) return null;
+                      const prog = haftaIlerlemesi(activeBugunWeek);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveView('asistan');
+                            window.setTimeout(() => {
+                              document
+                                .getElementById('asistan-programim-karti')
+                                ?.scrollIntoView({
+                                  behavior: 'smooth',
+                                  block: 'start',
+                                });
+                            }, 60);
+                          }}
+                          className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6B21A8] dark:text-[#C084FC] hover:underline cursor-pointer"
+                          title="Asistan'daki Programım kartına git"
+                        >
+                          <span>
+                            Bu hafta: {activeBugunWeek.baslik} · {prog.bitti}/{prog.toplam}
+                          </span>
+                        </button>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -2273,33 +2570,63 @@ export default function App() {
 
                 {/* Scrollable Task List */}
                 <div className="flex-1 overflow-y-auto px-5 py-3 space-y-1.5">
-                  <MentorPanel
-                    todayPins={todayPins}
-                    allPins={pins}
-                    nowMs={nowMs}
-                    onAddPins={handleSaveMultiplePins}
-                  />
                   {isLoading ? (
                     <div className="py-8 text-center text-xs text-[#787774]">
                       Yükleniyor...
                     </div>
-                  ) : todayPins.length === 0 ? (
-                    <div className="py-6 px-4 text-center space-y-2">
-                      <p className="text-xs text-[#787774]">
-                        Bugün için planlanmış bir görev, sınav veya toplantı görünmüyor.
-                      </p>
-                      <div className="flex items-center justify-center gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setIsPaletteOpen(true)}
-                          className="px-3 py-1.5 rounded-[6px] bg-[#F7F7F5] dark:bg-[#2C2C2B] border border-[#E9E9E7] dark:border-[#3D3D3B] text-xs font-medium hover:bg-[#EFEFED] dark:hover:bg-[#333332]"
-                        >
-                          + Yeni Kayıt Ekle
-                        </button>
-                      </div>
-                    </div>
                   ) : (
-                    todayPins.map((pin) => {
+                    <>
+                      {/* A) AI Eng. Programı ve B) Antrenman Kartları (Görev listesinden önce) */}
+                      <div className="space-y-2.5 mb-3">
+                        <AiEngTodayCard
+                          userProgram={userProgram}
+                          workoutProgram={workoutProgram}
+                          allPins={pins}
+                          nowMs={nowMs}
+                          todayKey={toIstanbulDateKey(nowMs)}
+                          onUpdateUserProgram={handleUpdateUserProgram}
+                          onToggleProgramItem={handleToggleProgramItem}
+                          onAddPins={handleSaveMultiplePins}
+                          onEditProgram={() => {
+                            setActiveView('asistan');
+                            setAsistanEditFocusSignal({
+                              section: 'program',
+                              ts: Date.now(),
+                            });
+                          }}
+                        />
+
+                        <WorkoutTodayCard
+                          workoutProgram={workoutProgram}
+                          todayKey={toIstanbulDateKey(nowMs)}
+                          forceExpandTick={workoutForceExpandTick}
+                          onUpdateWorkoutProgram={handleUpdateWorkoutProgram}
+                          onEditWorkout={() =>
+                            setBackupModalState({
+                              isOpen: true,
+                              tab: 'antrenman',
+                            })
+                          }
+                        />
+                      </div>
+
+                      {todayPins.length === 0 ? (
+                        <div className="py-6 px-4 text-center space-y-2">
+                          <p className="text-xs text-[#787774]">
+                            Bugün için planlanmış bir görev, sınav veya toplantı görünmüyor.
+                          </p>
+                          <div className="flex items-center justify-center gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setIsPaletteOpen(true)}
+                              className="px-3 py-1.5 rounded-[6px] bg-[#F7F7F5] dark:bg-[#2C2C2B] border border-[#E9E9E7] dark:border-[#3D3D3B] text-xs font-medium hover:bg-[#EFEFED] dark:hover:bg-[#333332]"
+                            >
+                              + Yeni Kayıt Ekle
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        todayPins.map((pin) => {
                       const typeMeta = getPinTypeMeta(pin.tip);
                       const colorMeta = getPinColorMeta(pin);
                       const prioMeta = getPriorityMeta(pin.oncelik);
@@ -2732,6 +3059,8 @@ export default function App() {
                         </div>
                       );
                     })
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -3106,9 +3435,13 @@ export default function App() {
           {activeView === 'takvim' && (
             <CalendarView
               pins={tagFilteredPins}
+              workoutProgram={workoutProgram}
               nowMs={nowMs}
               selectedPinId={selectedPinId}
               onSelectPin={handleSelectAndFlyToPin}
+              onSelectWorkoutDay={(dayId, dateKey) =>
+                setCalendarWorkoutDetail({ dayId, dateKey })
+              }
               onCreateCalendarPin={(pin) => handleSaveNewPin(pin, false)}
               onExportIcs={handleExportIcs}
               onOpenGoogleCalendarModal={() =>
@@ -3320,25 +3653,84 @@ export default function App() {
         </div>
       )}
 
+      {/* Desktop Bottom-Center Assistant Launcher Button */}
+      <div className="hidden md:flex fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+        <button
+          type="button"
+          onClick={() => setActiveView('asistan')}
+          aria-label="Asistanı Aç"
+          className={`pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full shadow-lg border transition-all active:scale-95 ${
+            activeView === 'asistan'
+              ? 'bg-gradient-to-r from-[#2383E2] to-indigo-600 text-white border-transparent ring-4 ring-[#2383E2]/20'
+              : 'bg-white dark:bg-[#262625] text-[#37352F] dark:text-[#EDEDEC] border-[#E9E9E7] dark:border-[#3D3D3B] hover:border-[#2383E2]'
+          }`}
+        >
+          <Sparkles
+            className={`w-4 h-4 ${
+              activeView === 'asistan' ? 'text-white' : 'text-[#2383E2]'
+            }`}
+          />
+          <span className="text-xs font-semibold">Asistan</span>
+        </button>
+      </div>
+
       {/* Mobile Floating "+" Quick-Add Button */}
       <button
         type="button"
         onClick={() => setIsPaletteOpen(true)}
         aria-label="Hızlı Ekle"
-        className="md:hidden fixed bottom-16 right-4 z-30 w-12 h-12 rounded-full bg-[#37352F] dark:bg-[#EDEDEC] text-white dark:text-[#191919] shadow-lg flex items-center justify-center"
+        className="md:hidden fixed bottom-16 right-4 z-30 w-11 h-11 rounded-full bg-[#37352F] dark:bg-[#EDEDEC] text-white dark:text-[#191919] shadow-lg flex items-center justify-center"
       >
         <Plus className="w-5 h-5" />
       </button>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation Bar — Center Dedicated Assistant Icon */}
       <nav
         aria-label="Mobil Alt Menü"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-[#F7F7F5] dark:bg-[#202020] border-t border-[#E9E9E7] dark:border-[#2F2F2F] grid grid-cols-6"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-[#F7F7F5] dark:bg-[#202020] border-t border-[#E9E9E7] dark:border-[#2F2F2F] grid grid-cols-7 items-center"
       >
         {[
           { id: 'bugun' as ActiveView, label: 'Bugün', icon: CheckSquare },
           { id: 'yaklasanlar' as ActiveView, label: 'Yaklaşan', icon: Timer },
           { id: 'harita' as ActiveView, label: 'Harita', icon: MapIcon },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeView === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveView(tab.id)}
+              className={`flex flex-col items-center justify-center min-h-[44px] text-[10px] ${
+                active ? 'text-[#2383E2] font-semibold' : 'text-[#787774]'
+              }`}
+            >
+              <Icon className="w-4 h-4 mb-0.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+
+        {/* Centered Prominent Asistan Icon */}
+        <div className="flex items-center justify-center">
+          <button
+            type="button"
+            onClick={() => setActiveView('asistan')}
+            aria-label="Asistan"
+            className={`-mt-4 flex flex-col items-center justify-center w-12 h-12 rounded-2xl shadow-lg border transition-all active:scale-95 ${
+              activeView === 'asistan'
+                ? 'bg-gradient-to-tr from-[#2383E2] to-indigo-600 text-white border-white/20 ring-4 ring-[#2383E2]/20'
+                : 'bg-white dark:bg-[#2C2C2B] text-[#2383E2] border-[#E9E9E7] dark:border-[#3D3D3B]'
+            }`}
+          >
+            <Sparkles className="w-5 h-5" />
+            <span className="text-[9px] font-bold leading-none mt-0.5">
+              Asistan
+            </span>
+          </button>
+        </div>
+
+        {[
           { id: 'takvim' as ActiveView, label: 'Takvim', icon: Calendar },
           {
             id: 'gelen_kutusu' as ActiveView,
@@ -3389,12 +3781,148 @@ export default function App() {
         }
       />
 
+      {/* Takvimden Tıklanan Antrenman Günü Detay Penceresi */}
+      {calendarWorkoutDetail && (() => {
+        const day = workoutProgram.gunler.find(
+          (g) => g.id === calendarWorkoutDetail.dayId
+        );
+        if (!day) return null;
+        const isTodayWorkout =
+          calendarWorkoutDetail.dateKey === toIstanbulDateKey(nowMs);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setCalendarWorkoutDetail(null);
+            }}
+          >
+            <div className="w-full max-w-md rounded-[12px] bg-[#FBFBFA] dark:bg-[#202020] border border-[#E9E9E7] dark:border-[#2F2F2F] shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+              <div className="px-4 py-3 border-b border-[#E9E9E7] dark:border-[#2F2F2F] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 rounded-lg bg-[#FCEEEE] dark:bg-[#382222] text-[#D93025] flex items-center justify-center shrink-0">
+                    <Dumbbell className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-[#37352F] dark:text-[#EDEDEC] truncate">
+                      {day.ad} · {day.saat} · {day.sure_dk} dk
+                    </h3>
+                    <p className="text-[11px] text-[#787774]">
+                      {formatDateKeyTurkish(calendarWorkoutDetail.dateKey)}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCalendarWorkoutDetail(null)}
+                  className="p-1 rounded text-[#787774] hover:text-[#37352F] dark:hover:text-[#EDEDEC]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-4 overflow-y-auto space-y-2">
+                {day.egzersizler.map((ex, i) => {
+                  const last = sonKayit(
+                    workoutProgram,
+                    day.id,
+                    ex.id,
+                    calendarWorkoutDetail.dateKey
+                  );
+                  return (
+                    <div
+                      key={ex.id}
+                      className="p-2.5 rounded-[8px] bg-white dark:bg-[#262625] border border-[#E9E9E7] dark:border-[#333332] text-xs space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#37352F] dark:text-[#EDEDEC]">
+                          {i + 1}. {ex.ad}
+                        </span>
+                        <span className="font-mono text-[#787774] shrink-0">
+                          {ex.set} × {ex.tekrar}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#787774]">
+                        {ex.agirlik && <span>Hedef: {ex.agirlik}</span>}
+                        {ex.dinlenme_sn ? (
+                          <span>Dinlenme: {ex.dinlenme_sn} sn</span>
+                        ) : null}
+                        {last && (
+                          <span className="text-[#448361] dark:text-[#8FCBA5] font-medium">
+                            Geçen sefer:{' '}
+                            {last.agirlik !== undefined
+                              ? `${last.agirlik} kg`
+                              : ''}
+                            {last.agirlik !== undefined &&
+                            last.tekrar !== undefined
+                              ? ' × '
+                              : ''}
+                            {last.tekrar !== undefined ? `${last.tekrar}` : ''}
+                          </span>
+                        )}
+                      </div>
+                      {ex.not && (
+                        <p className="text-[11px] text-[#787774]">{ex.not}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="px-4 py-3 border-t border-[#E9E9E7] dark:border-[#2F2F2F] flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCalendarWorkoutDetail(null);
+                    setBackupModalState({ isOpen: true, tab: 'antrenman' });
+                  }}
+                  className="px-3 py-1.5 rounded-[6px] border border-[#E9E9E7] dark:border-[#3D3D3B] bg-white dark:bg-[#262625] text-xs font-medium text-[#37352F] dark:text-[#EDEDEC] hover:bg-[#F7F7F5]"
+                >
+                  Programı Düzenle
+                </button>
+                {isTodayWorkout && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCalendarWorkoutDetail(null);
+                      setWorkoutForceExpandTick((t) => t + 1);
+                      setActiveView('bugun');
+                    }}
+                    className="px-3.5 py-1.5 rounded-[6px] bg-[#D93025] text-white text-xs font-semibold hover:opacity-90"
+                  >
+                    Bugün&apos;de Antrenmanı Aç
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Settings, Connections & Backup Modal */}
       <BackupModal
         isOpen={backupModalState.isOpen}
         initialTab={backupModalState.tab}
         pins={pins}
         settings={settings}
+        userProgram={userProgram}
+        workoutProgram={workoutProgram}
+        yetkinlikDurumu={yetkinlikDurumu}
+        onUpdateWorkoutProgram={handleUpdateWorkoutProgram}
+        onImportPrograms={async (
+          importedUserProg,
+          importedWorkoutProg,
+          importedYetkinlik
+        ) => {
+          if (importedUserProg) {
+            await handleUpdateUserProgram(importedUserProg);
+          }
+          if (importedWorkoutProg) {
+            await handleUpdateWorkoutProgram(importedWorkoutProg);
+          }
+          if (importedYetkinlik) {
+            await handleUpdateYetkinlikDurumu(importedYetkinlik);
+          }
+        }}
         googleUser={googleUser}
         needsAuth={needsAuth}
         isLoggingIn={isLoggingIn}

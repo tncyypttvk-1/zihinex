@@ -610,3 +610,93 @@ export const ALL_DAY_REMINDER_OPTIONS: Array<{
   { val: 3120, label: '3 gün önce (20:00)' },
 ];
 
+/**
+ * Bir kaydın antrenman programına ait spor günü kaydı olup olmadığını tespit eder.
+ */
+export function isWorkoutPin(
+  pin: Pick<PinItem, 'id' | 'etiketler' | '_workout_day_id'>
+): boolean {
+  if (pin._workout_day_id) return true;
+  if (typeof pin.id === 'string' && pin.id.startsWith('workout-')) return true;
+  return (pin.etiketler || []).some(
+    (t) => toAsciiTagKey(t) === 'antrenman' || toAsciiTagKey(t) === 'spor'
+  );
+}
+
+/**
+ * Bir kaydın `ai-eng/proje` etiketine sahip olup olmadığını döner.
+ */
+export function isAiEngProjePin(
+  pin: Pick<PinItem, 'etiketler'>
+): boolean {
+  return (pin.etiketler || []).some(
+    (t) => toAsciiTagKey(t) === 'ai-eng/proje'
+  );
+}
+
+/**
+ * Bir kaydın `ai-eng` veya `mentor` ile başlayan bir etikete sahip olup olmadığını döner.
+ */
+export function isAiEngOrMentorPin(
+  pin: Pick<PinItem, 'etiketler'>
+): boolean {
+  return (pin.etiketler || []).some((t) => {
+    const k = toAsciiTagKey(t);
+    return (
+      k === 'ai-eng' ||
+      k.startsWith('ai-eng/') ||
+      k === 'mentor' ||
+      k.startsWith('mentor/')
+    );
+  });
+}
+
+/**
+ * Takvim ızgarasında, .ics'te ve Google Takvim'de detayı gizlenmesi gereken kayıt mı?
+ */
+export function isCalendarMaskedPin(
+  pin: Pick<PinItem, 'id' | 'etiketler' | '_workout_day_id'>
+): boolean {
+  return isWorkoutPin(pin) || isAiEngOrMentorPin(pin);
+}
+
+/**
+ * Takvim görünümü, .ics dışa aktarımı ve Google Takvim için gösterilecek başlığı döner.
+ * - Antrenman günlerinde yalnızca günün adı ("Push", "Pull", "Legs", "Upper") döner.
+ * - `ai-eng/proje` etiketli kayıtlarda yalnızca "Proje geliştirme" döner.
+ * - Diğer `ai-eng*` veya `mentor*` etiketli kayıtlarda yalnızca "AI Eng." döner.
+ */
+export function calendarDisplayTitle(
+  pin: Pick<PinItem, 'id' | 'baslik' | 'etiketler' | '_workout_day_id'>
+): string {
+  const raw = (pin.baslik || '').trim();
+  if (isWorkoutPin(pin)) {
+    // Emojileri (variation selector ve ZWJ dahil) ve olası "Antrenman · " / "Spor · " ön eklerini temizle
+    const cleaned = raw
+      .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D\s]+/gu, '')
+      .replace(/^(?:Antrenman|Spor)\s*[·:\-–]\s*/i, '')
+      .split(/[·\n]/)[0]
+      .trim();
+    return cleaned || raw;
+  }
+  if (isAiEngProjePin(pin)) {
+    return 'Proje geliştirme';
+  }
+  if (isAiEngOrMentorPin(pin)) {
+    return 'AI Eng.';
+  }
+  return raw;
+}
+
+/**
+ * Takvim dışa aktarımı (.ics / Google Takvim) için açıklama metnini döner.
+ * Maskelenen kayıtlarda (antrenman, ai-eng*, mentor*) açıklama daima boştur.
+ */
+export function calendarDisplayDescription(
+  pin: Pick<PinItem, 'id' | 'not' | 'etiketler' | '_workout_day_id'>
+): string {
+  if (isCalendarMaskedPin(pin)) {
+    return '';
+  }
+  return (pin.not || '').trim();
+}

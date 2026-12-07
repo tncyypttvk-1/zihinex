@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
 import {
   DEFAULT_MENTOR_STATE,
+  applyLocalProgramRevision,
   computeBusySlots,
   deterministicMentorPlan,
-  getCurrentPhase,
-  getMentorWeek,
+  deterministicProgramFromText,
   mentorTaskToPin,
   sanitizeMentorPlan,
   scheduleMentorTasks,
 } from './mentor';
+import {
+  aktifFazBul,
+  programHaftasi,
+  varsayilanProgram,
+} from './userProgram';
 import { PinItem } from '../types/zihinex';
 
 console.log('--- Running Mentor Tests (node:assert) ---');
@@ -19,12 +24,17 @@ const bootcampPin = {
   zaman: { baslangic: '2026-11-30T16:00:00+03:00', bitis: '2026-11-30T20:00:00+03:00', tum_gun: false },
 } as unknown as PinItem;
 
-// Test 1: hafta ve faz hesabı
+// Test 1: hafta ve faz hesabı (birleşik 22 haftalık UserProgram)
 {
-  assert.equal(getMentorWeek(DEFAULT_MENTOR_STATE, '2026-11-30'), 1);
-  assert.equal(getMentorWeek(DEFAULT_MENTOR_STATE, '2026-12-07'), 2);
-  assert.equal(getMentorWeek(DEFAULT_MENTOR_STATE, '2027-01-04'), 6);
-  assert.equal(getCurrentPhase(DEFAULT_MENTOR_STATE, '2027-01-04')?.baslik, 'Transformer ve yazılım mühendisliği');
+  const prog = varsayilanProgram();
+  assert.equal(programHaftasi(prog, '2026-11-30'), 1);
+  assert.equal(programHaftasi(prog, '2026-12-07'), 2);
+  assert.equal(programHaftasi(prog, '2027-01-04'), 6);
+  assert.equal(programHaftasi(prog, '2027-04-26'), 22);
+  assert.equal(
+    aktifFazBul(prog, 6)?.baslik,
+    'Transformer ve yazılım mühendisliği'
+  );
   console.log('✓ Test 1: hafta ve faz hesabı passed');
 }
 
@@ -62,7 +72,13 @@ const bootcampPin = {
 // Test 4: yerel plan bootcamp gününde yükü azaltır ve tekrar görevi ekler
 {
   const busy = computeBusySlots([bootcampPin], '2026-11-30');
-  const plan = deterministicMentorPlan(DEFAULT_MENTOR_STATE, '2026-11-30', busy, 9 * 60);
+  const plan = deterministicMentorPlan(
+    DEFAULT_MENTOR_STATE,
+    varsayilanProgram(),
+    '2026-11-30',
+    busy,
+    9 * 60
+  );
   assert.equal(plan.kaynak, 'yerel');
   assert.equal(plan.gorevler[0].dakika, 45);
   assert.ok(plan.gorevler.some((g) => g.baslik.includes('Bootcamp')));
@@ -111,4 +127,99 @@ const bootcampPin = {
   console.log('✓ Test 6: görev → kayıt dönüşümü passed');
 }
 
-console.log('--- All 6 Mentor Tests Passed Successfully! ---');
+const morningNowMs = Date.parse('2026-11-30T08:30:00+03:00');
+
+// Test 7: verilen plan metninden gün gün program oluşturma ve dolu slotları koruma
+{
+  const prog = deterministicProgramFromText(
+    'Python temelleri, SQL sorguları, FastAPI, Docker',
+    4,
+    150,
+    [bootcampPin],
+    morningNowMs
+  );
+  assert.equal(prog.gunler.length, 4);
+  assert.equal(prog.gunler[0].tarih, '2026-11-30');
+  assert.equal(prog.gunler[3].tarih, '2026-12-03');
+  for (const g of prog.gunler[0].gorevler) {
+    if (!g.saat) continue;
+    const [h, m] = g.saat.split(':').map(Number);
+    const s = h * 60 + m;
+    assert.ok(s + g.dakika <= 950 || s >= 1210, `${g.baslik} takvimdeki dersle çakışıyor`);
+  }
+  console.log('✓ Test 7: gün gün program oluşturma passed');
+}
+
+// Test 8: çalışamadım seçilince görev sonraki güne telafi olarak taşınır
+{
+  const prog = deterministicProgramFromText(
+    'Konu A, Konu B, Konu C',
+    3,
+    120,
+    [],
+    morningNowMs
+  );
+  const firstTaskTitle = prog.gunler[0].gorevler[0].baslik;
+  const revised = applyLocalProgramRevision(
+    prog,
+    { tip: 'calisilamadi', dayIndex: 0, taskIndex: 0 },
+    [],
+    morningNowMs
+  );
+  assert.equal(
+    revised.gunler[0].gorevler.find((t) => t.baslik === firstTaskTitle)?.durum,
+    'calisilamadi'
+  );
+  assert.ok(
+    revised.gunler[1].gorevler.some(
+      (t) => t.baslik.includes(firstTaskTitle) && t.baslik.includes('(Telafi)') && t.durum === 'bekliyor'
+    )
+  );
+  console.log('✓ Test 8: çalışamadım → ertesi güne telafi revizyonu passed');
+}
+
+// Test 9: erken bitirdim seçilince yarındaki görev bugüne çekilir
+{
+  const prog = deterministicProgramFromText(
+    'Ünite 1, Ünite 2, Ünite 3',
+    3,
+    180,
+    [],
+    morningNowMs
+  );
+  // 1. günde 1 görev (180 dk), 2. günde 1 görev (180 dk) -> erken bitirince yarındaki 180 dk bugüne çekilebilir
+  const day2Title = prog.gunler[1].gorevler[0].baslik;
+  const revised = applyLocalProgramRevision(
+    prog,
+    { tip: 'erken_bitti', dayIndex: 0, taskIndex: 0 },
+    [],
+    morningNowMs
+  );
+  assert.equal(revised.gunler[0].gorevler[0].durum, 'tamamlandi');
+  assert.ok(revised.gunler[0].gorevler.some((t) => t.baslik === day2Title));
+  assert.equal(revised.gunler[1].gorevler.length, 0);
+  console.log('✓ Test 9: erken bitirdim → yarından bugüne görev çekme passed');
+}
+
+// Test 10: anlık kısıt ("Bugün 10:00'dan sonra çalışamayacağım") sığmayanları ertesi güne taşır
+{
+  const prog = deterministicProgramFromText(
+    'Modül 1, Modül 2',
+    2,
+    180,
+    [],
+    morningNowMs
+  );
+  const revised = applyLocalProgramRevision(
+    prog,
+    { tip: 'ozel_degisiklik', not: "Bugün 10:00'dan sonra çalışamayacağım" },
+    [],
+    morningNowMs
+  );
+  // 09:00'dan 10:00'a 180 dk sığmaz -> 2. güne taşınmış olmalı
+  assert.equal(revised.gunler[0].gorevler.length, 0);
+  assert.ok(revised.gunler[1].gorevler.length >= 2);
+  console.log('✓ Test 10: anlık saat sınırı taşması ertesi güne aktarma passed');
+}
+
+console.log('--- All 10 Mentor Tests Passed Successfully! ---');

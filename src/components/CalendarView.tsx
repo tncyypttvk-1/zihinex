@@ -19,9 +19,14 @@ import {
   PriorityLevel,
 } from '../types/zihinex';
 import {
+  calendarDisplayTitle,
   formatPinLocationDisplay,
   getDefaultPinColorForType,
   getPinTypeMeta,
+  isAiEngOrMentorPin,
+  isAiEngProjePin,
+  isCalendarMaskedPin,
+  isWorkoutPin,
   PIN_COLOR_LIST,
   PIN_COLOR_PALETTE,
   resolvePinColorKey,
@@ -37,6 +42,10 @@ import {
   isRecurringPin,
   toIstanbulDateKey,
 } from '../lib/recurrence';
+import {
+  WorkoutProgram,
+  workoutDaysToVirtualPins,
+} from '../lib/workoutProgram';
 import { RecurrencePicker } from './RecurrencePicker';
 import {
   AiScheduleItem,
@@ -47,9 +56,11 @@ import { AiScheduleAssistantModal } from './AiScheduleAssistantModal';
 
 interface CalendarViewProps {
   pins: PinItem[];
+  workoutProgram?: WorkoutProgram | null;
   nowMs: number;
   selectedPinId: string | null;
   onSelectPin: (pinId: string, occurrenceDateKey?: string) => void;
+  onSelectWorkoutDay?: (dayId: string, dateKey: string) => void;
   onCreateCalendarPin: (newPin: PinItem) => Promise<void>;
   onExportIcs: () => void;
   onOpenGoogleCalendarModal?: () => void;
@@ -106,6 +117,31 @@ function getGoogleCalendarColorStyle(pin: PinItem): {
   text: string;
   border: string;
 } {
+  // Antrenman günleri her zaman sabit kırmızı renkte görünsün
+  if (isWorkoutPin(pin)) {
+    return {
+      bg: 'bg-[#D93025]',
+      text: 'text-white',
+      border: 'border-[#C5221F]',
+    };
+  }
+
+  // ai-eng/proje turuncu, diğer ai-eng* ve mentor* kayıtları mor
+  if (isAiEngProjePin(pin)) {
+    return {
+      bg: 'bg-[#E8710A]',
+      text: 'text-white',
+      border: 'border-[#D56B09]',
+    };
+  }
+  if (isAiEngOrMentorPin(pin)) {
+    return {
+      bg: 'bg-[#8E24AA]',
+      text: 'text-white',
+      border: 'border-[#7B1FA2]',
+    };
+  }
+
   // Periyodik olarak gerçekleşecek işler için takvimde gri olarak gözüksün
   if (isRecurringPin(pin)) {
     return {
@@ -178,9 +214,11 @@ function getGoogleCalendarColorStyle(pin: PinItem): {
 
 export const CalendarView: React.FC<CalendarViewProps> = ({
   pins,
+  workoutProgram,
   nowMs,
   selectedPinId,
   onSelectPin,
+  onSelectWorkoutDay,
   onCreateCalendarPin,
   onExportIcs,
   onOpenGoogleCalendarModal,
@@ -498,8 +536,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       }
     }
 
+    // Sanal antrenman olaylarını görünür tarih aralığına ekle
+    if (workoutProgram && workoutProgram.aktif) {
+      const virtualWorkouts = workoutDaysToVirtualPins(
+        workoutProgram,
+        startKey,
+        endKey
+      );
+      for (const wp of virtualWorkouts) {
+        const dk = wp._workout_date_key || wp.zaman.baslangic?.slice(0, 10);
+        if (!dk) continue;
+        const arr = map.get(dk) || [];
+        arr.push(wp);
+        map.set(dk, arr);
+      }
+    }
+
     return map;
-  }, [pins, calendarCells, selectedDateStr]);
+  }, [pins, workoutProgram, calendarCells, selectedDateStr]);
 
   const selectedDayPins = useMemo(() => {
     return pinsByDateKey.get(selectedDateStr) || [];
@@ -1097,16 +1151,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   <div className="space-y-1 overflow-hidden flex-1">
                     {visibleChips.map((p) => {
                       const colorStyle = getGoogleCalendarColorStyle(p);
+                      const isMasked = isCalendarMaskedPin(p);
                       const isDone = p.durum === 'tamamlandi';
-                      const isRec = isRecurringPin(p);
-                      const hasCd = isPinCountdownEnabled(p);
+                      const isRec = !isMasked && isRecurringPin(p);
+                      const hasCd = !isMasked && isPinCountdownEnabled(p);
+                      const displayTitle = calendarDisplayTitle(p);
 
                       return (
                         <div
                           key={`${p.id}-${p._tekrar_tarihi || cell.dateStr}`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onSelectPin(p.id, p._tekrar_tarihi || cell.dateStr);
+                            if (p._workout_day_id && onSelectWorkoutDay) {
+                              onSelectWorkoutDay(
+                                p._workout_day_id,
+                                p._workout_date_key || cell.dateStr
+                              );
+                            } else {
+                              onSelectPin(p.id, p._tekrar_tarihi || cell.dateStr);
+                            }
                           }}
                           className={`w-full text-left px-1.5 py-0.5 rounded-[4px] text-[11px] font-semibold leading-tight truncate flex items-center gap-1 shadow-xs transition-all ${
                             colorStyle.bg
@@ -1132,7 +1195,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               ⏳
                             </span>
                           )}
-                          <span className="truncate">{p.baslik}</span>
+                          <span className="truncate">{displayTitle}</span>
                         </div>
                       );
                     })}
@@ -1182,9 +1245,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               {/* All-Day & Top Shelf Event Chips */}
               {allDayPins.map((p) => {
                 const colorStyle = getGoogleCalendarColorStyle(p);
+                const isMasked = isCalendarMaskedPin(p);
                 const isDone = p.durum === 'tamamlandi';
-                const isRec = isRecurringPin(p);
-                const cd = computeItemCountdown(p, liveNowMs);
+                const isRec = !isMasked && isRecurringPin(p);
+                const cd = isMasked ? null : computeItemCountdown(p, liveNowMs);
+                const displayTitle = calendarDisplayTitle(p);
 
                 return (
                   <button
@@ -1192,7 +1257,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onSelectPin(p.id, p._tekrar_tarihi || selectedDateStr);
+                      if (p._workout_day_id && onSelectWorkoutDay) {
+                        onSelectWorkoutDay(
+                          p._workout_day_id,
+                          p._workout_date_key || selectedDateStr
+                        );
+                      } else {
+                        onSelectPin(p.id, p._tekrar_tarihi || selectedDateStr);
+                      }
                     }}
                     className={`w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold ${
                       colorStyle.bg
@@ -1206,12 +1278,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       {isDone ? (
                         <Check className="w-3.5 h-3.5 text-white stroke-[3] shrink-0" />
                       ) : (
-                        <span>{p.emoji}</span>
+                        !isMasked && <span>{p.emoji}</span>
                       )}
                       {isRec && (
                         <span className="font-bold text-[10px]">↻</span>
                       )}
-                      <span className="truncate">{p.baslik}</span>
+                      <span className="truncate">{displayTitle}</span>
                     </div>
                     {cd && (
                       <span className="text-[10px] opacity-80 font-mono shrink-0">
@@ -1245,6 +1317,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   {isPendingTasksExpanded && (
                     <div className="mt-1.5 p-2 rounded-xl bg-white dark:bg-[#202022] border border-[#DADCE0] dark:border-[#343438] shadow-sm space-y-1.5 max-h-40 overflow-y-auto">
                       {pendingTimelessPins.map((p) => {
+                        const isMasked = isCalendarMaskedPin(p);
                         return (
                           <div
                             key={p.id}
@@ -1252,14 +1325,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             className="flex items-center justify-between gap-2 p-1.5 rounded-lg hover:bg-[#F1F3F4] dark:hover:bg-[#2C2C2E] cursor-pointer text-xs text-[#3C4043] dark:text-[#E8EAED] transition-colors"
                           >
                             <div className="flex items-center gap-2 truncate">
-                              <span>{p.emoji}</span>
+                              {!isMasked && <span>{p.emoji}</span>}
                               <span className="font-medium truncate">
-                                {p.baslik}
+                                {calendarDisplayTitle(p)}
                               </span>
                             </div>
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#E8EAED] dark:bg-[#323234] text-[#5F6368] dark:text-[#9AA0A6] font-mono shrink-0">
-                              {p.oncelik}
-                            </span>
+                            {!isMasked && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#E8EAED] dark:bg-[#323234] text-[#5F6368] dark:text-[#9AA0A6] font-mono shrink-0">
+                                {p.oncelik}
+                              </span>
+                            )}
                           </div>
                         );
                       })}
@@ -1339,10 +1414,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 {/* Timed Event Blocks: Solid, Bold & Vibrant Google Calendar Mobile styling */}
                 {timedLayoutItems.map((item) => {
                   const colorStyle = getGoogleCalendarColorStyle(item.pin);
+                  const isMasked = isCalendarMaskedPin(item.pin);
                   const isDone = item.pin.durum === 'tamamlandi';
-                  const isRec = isRecurringPin(item.pin);
-                  const hasCd = isPinCountdownEnabled(item.pin);
-                  const cd = computeItemCountdown(item.pin, liveNowMs);
+                  const isRec = !isMasked && isRecurringPin(item.pin);
+                  const hasCd = !isMasked && isPinCountdownEnabled(item.pin);
+                  const cd = isMasked ? null : computeItemCountdown(item.pin, liveNowMs);
+                  const displayTitle = calendarDisplayTitle(item.pin);
 
                   const sh = Math.floor(item.startMinutes / 60);
                   const sm = item.startMinutes % 60;
@@ -1361,17 +1438,26 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   );
                   const colWidthPct = 100 / item.totalCols;
                   const colLeftPct = item.colIndex * colWidthPct;
-                  const locationDisplay = formatPinLocationDisplay(item.pin);
+                  const locationDisplay = isMasked
+                    ? ''
+                    : formatPinLocationDisplay(item.pin);
 
                   return (
                     <div
                       key={`${item.pin.id}-${item.pin._tekrar_tarihi || selectedDateStr}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onSelectPin(
-                          item.pin.id,
-                          item.pin._tekrar_tarihi || selectedDateStr
-                        );
+                        if (item.pin._workout_day_id && onSelectWorkoutDay) {
+                          onSelectWorkoutDay(
+                            item.pin._workout_day_id,
+                            item.pin._workout_date_key || selectedDateStr
+                          );
+                        } else {
+                          onSelectPin(
+                            item.pin.id,
+                            item.pin._tekrar_tarihi || selectedDateStr
+                          );
+                        }
                       }}
                       style={{
                         top: `${blockTop}px`,
@@ -1395,7 +1481,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           {isDone ? (
                             <Check className="w-3.5 h-3.5 text-white stroke-[3] shrink-0" />
                           ) : (
-                            <span>{item.pin.emoji}</span>
+                            !isMasked && <span>{item.pin.emoji}</span>
                           )}
                           {isRec && (
                             <span className="text-[10px] font-bold">↻</span>
@@ -1405,7 +1491,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               ⏳
                             </span>
                           )}
-                          <span className="truncate">{item.pin.baslik}</span>
+                          <span className="truncate">{displayTitle}</span>
                         </div>
 
                         {/* Time Range */}
@@ -1422,26 +1508,28 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         )}
                       </div>
 
-                      {/* Footer: Countdown & Toggle Button */}
-                      <div className="flex items-center justify-between gap-1 mt-1 shrink-0">
-                        {onTogglePinCountdown && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onTogglePinCountdown(item.pin);
-                            }}
-                            className="opacity-0 group-hover/dayevent:opacity-100 [@media(hover:none)]:opacity-100 px-1.5 py-0.5 rounded bg-black/40 text-[10px] font-medium border border-white/30 hover:border-white transition-opacity"
-                          >
-                            {hasCd ? '⏳ Kaldır' : '⏳ Sayaç'}
-                          </button>
-                        )}
-                        {cd && (
-                          <span className="text-[10px] font-mono tabular-nums font-semibold ml-auto opacity-90">
-                            ⏳ {cd.label}
-                          </span>
-                        )}
-                      </div>
+                      {/* Footer: Countdown & Toggle Button (hidden on masked items) */}
+                      {!isMasked && (
+                        <div className="flex items-center justify-between gap-1 mt-1 shrink-0">
+                          {onTogglePinCountdown && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onTogglePinCountdown(item.pin);
+                              }}
+                              className="opacity-0 group-hover/dayevent:opacity-100 [@media(hover:none)]:opacity-100 px-1.5 py-0.5 rounded bg-black/40 text-[10px] font-medium border border-white/30 hover:border-white transition-opacity"
+                            >
+                              {hasCd ? '⏳ Kaldır' : '⏳ Sayaç'}
+                            </button>
+                          )}
+                          {cd && (
+                            <span className="text-[10px] font-mono tabular-nums font-semibold ml-auto opacity-90">
+                              ⏳ {cd.label}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, GraduationCap, Loader2, Plus, Check, RefreshCw, Volume2 } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  GraduationCap,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Volume2,
+} from 'lucide-react';
 import { PinItem } from '../types/zihinex';
 import { loadMentorState, saveMentorState } from '../lib/db';
 import {
@@ -8,19 +17,30 @@ import {
   MentorState,
   MentorTask,
   buildMentorPayload,
-  getCurrentPhase,
-  getMentorWeek,
   mentorTaskToPin,
   requestMentorDailyPlan,
-  requestMentorRevision,
+  requestUserProgramRevision,
 } from '../lib/mentor';
+import {
+  ProgramDiffItem,
+  UserProgram,
+  aktifFazBul,
+  diffUserPrograms,
+  programHaftasi,
+} from '../lib/userProgram';
 import { toIstanbulDateKey } from '../lib/recurrence';
+import { WorkoutProgram } from '../lib/workoutProgram';
 
 interface MentorPanelProps {
   todayPins: PinItem[];
   allPins: PinItem[];
   nowMs: number;
+  userProgram: UserProgram;
+  workoutProgram?: WorkoutProgram | null;
   onAddPins: (pins: PinItem[]) => Promise<void>;
+  onUpdateUserProgram: (next: UserProgram, undoLabel?: string) => Promise<void>;
+  defaultExpanded?: boolean;
+  onStateChange?: (state: MentorState) => void;
 }
 
 const KATEGORI_STIL: Record<MentorCategory, string> = {
@@ -32,10 +52,21 @@ const KATEGORI_STIL: Record<MentorCategory, string> = {
 
 const COLLAPSE_KEY = 'zihinex_mentor_kapali';
 
-export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, nowMs, onAddPins }) => {
+export const MentorPanel: React.FC<MentorPanelProps> = ({
+  todayPins,
+  allPins,
+  nowMs,
+  userProgram,
+  workoutProgram,
+  onAddPins,
+  onUpdateUserProgram,
+  defaultExpanded = false,
+  onStateChange,
+}) => {
   const [state, setState] = useState<MentorState | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+    if (defaultExpanded) return false;
     try {
       return localStorage.getItem(COLLAPSE_KEY) === '1';
     } catch {
@@ -44,15 +75,29 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
   });
   const [lifeNote, setLifeNote] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [pendingRevision, setPendingRevision] = useState<{
+    ozet: string;
+    program: UserProgram;
+    diffs: ProgramDiffItem[];
+  } | null>(null);
 
   const today = toIstanbulDateKey(nowMs);
 
   useEffect(() => {
-    loadMentorState<MentorState>(DEFAULT_MENTOR_STATE).then(setState).catch(() => setState(DEFAULT_MENTOR_STATE));
+    loadMentorState<MentorState>(DEFAULT_MENTOR_STATE)
+      .then((loaded) => {
+        setState(loaded);
+        onStateChange?.(loaded);
+      })
+      .catch(() => {
+        setState(DEFAULT_MENTOR_STATE);
+        onStateChange?.(DEFAULT_MENTOR_STATE);
+      });
   }, []);
 
   const update = async (next: MentorState) => {
     setState(next);
+    onStateChange?.(next);
     try {
       await saveMentorState(next);
     } catch (err) {
@@ -73,8 +118,8 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
 
   const plan = state?.son_plan && state.son_plan.tarih === today ? state.son_plan : null;
   const added = new Set(state?.eklenen_gorevler[today] || []);
-  const week = state ? getMentorWeek(state, today) : 1;
-  const phase = state ? getCurrentPhase(state, today) : null;
+  const week = programHaftasi(userProgram, today);
+  const phase = aktifFazBul(userProgram, week);
   const notAdded = useMemo(() => (plan ? plan.gorevler.filter((g) => !added.has(g.baslik)) : []), [plan, state]);
 
   const handlePlan = async () => {
@@ -82,8 +127,8 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
     setIsLoading(true);
     setFeedback(null);
     try {
-      const payload = buildMentorPayload(state, todayPins, allPins, nowMs);
-      const next = await requestMentorDailyPlan(state, payload);
+      const payload = buildMentorPayload(state, userProgram, todayPins, allPins, nowMs, workoutProgram);
+      const next = await requestMentorDailyPlan(state, userProgram, payload);
       await update({ ...state, son_plan: next });
     } finally {
       setIsLoading(false);
@@ -107,18 +152,34 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
     const text = lifeNote.trim();
     if (!state || !text) return;
     setIsLoading(true);
+    setPendingRevision(null);
+    setFeedback(null);
     try {
-      const r = await requestMentorRevision(state, text, today);
+      const r = await requestUserProgramRevision(userProgram, text, state, today);
       await update({
         ...state,
-        fazlar: r.fazlar || state.fazlar,
         hayat_notlari: [...state.hayat_notlari, { tarih: today, metin: text, ozet: r.ozet }].slice(-30),
       });
       setLifeNote('');
-      setFeedback(r.ozet);
+      if (r.program) {
+        setPendingRevision({
+          ozet: r.ozet,
+          program: r.program,
+          diffs: diffUserPrograms(userProgram, r.program),
+        });
+      } else {
+        setFeedback(r.ozet);
+      }
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleApproveRevision = async () => {
+    if (!pendingRevision) return;
+    await onUpdateUserProgram(pendingRevision.program, 'Hayat notuyla program güncellendi');
+    setFeedback(pendingRevision.ozet);
+    setPendingRevision(null);
   };
 
   const speak = (text: string) => {
@@ -169,7 +230,7 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
         <div className="px-3 pb-3 space-y-3">
           {!plan ? (
             <p className="text-xs text-[#787774]">
-              Mentor takvimindeki dolu saatlere, yol haritana ve dünkü görevlerine bakıp bugünün çalışma planını hazırlar; görevleri boş saatlere yerleştirir.
+              Mentor takvimindeki dolu saatlere, aktif AI Engineer haftandaki açık maddelere ve dünkü görevlerine bakıp bugünün çalışma planını hazırlar; görevleri boş saatlere yerleştirir.
             </p>
           ) : (
             <>
@@ -247,7 +308,7 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
                 </details>
               )}
               {plan.kaynak === 'yerel' && (
-                <p className="text-[11px] text-[#9F7A00]">Gemini’ye ulaşılamadı, haftalık ritme göre yerel plan gösteriliyor.</p>
+                <p className="text-[11px] text-[#9F7A00]">Gemini’ye ulaşılamadı, aktif hafta maddelerine göre yerel plan gösteriliyor.</p>
               )}
             </>
           )}
@@ -272,6 +333,42 @@ export const MentorPanel: React.FC<MentorPanelProps> = ({ todayPins, allPins, no
               Planı güncelle
             </button>
           </div>
+
+          {pendingRevision && (
+            <div className="p-2.5 rounded-[6px] bg-white dark:bg-[#262625] border border-[#2383E2]/40 space-y-2 text-xs">
+              <div className="font-semibold text-[#37352F] dark:text-[#EDEDEC]">
+                Program Güncelleme Önerisi
+              </div>
+              <p className="text-[#787774]">{pendingRevision.ozet}</p>
+              {pendingRevision.diffs.length > 0 && (
+                <div className="max-h-36 overflow-y-auto space-y-1 text-[11px]">
+                  {pendingRevision.diffs.map((d, i) => (
+                    <div key={i} className="p-1.5 rounded bg-[#FBFBFA] dark:bg-[#1E1E1E] border border-[#E9E9E7] dark:border-[#333332]">
+                      <div className="font-semibold">{d.hafta > 0 ? `Hafta ${d.hafta}` : 'Tarih'}</div>
+                      {d.once && <div className="text-[#D44C47] line-through">Önce: {d.once}</div>}
+                      {d.sonra && <div className="text-[#448361] dark:text-[#8FCBA5]">Sonra: {d.sonra}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingRevision(null)}
+                  className="px-2 py-1 rounded border border-[#E9E9E7] dark:border-[#3D3D3B] text-[#787774]"
+                >
+                  İptal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApproveRevision}
+                  className="px-2.5 py-1 rounded bg-[#448361] text-white font-semibold"
+                >
+                  Onayla ve Kaydet
+                </button>
+              </div>
+            </div>
+          )}
 
           {feedback && <p className="text-xs text-[#448361]">{feedback}</p>}
         </div>

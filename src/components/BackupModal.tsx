@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Bell,
@@ -8,6 +8,7 @@ import {
   Code,
   Copy,
   Download,
+  Dumbbell,
   ExternalLink,
   FileJson,
   FileText,
@@ -24,14 +25,44 @@ import {
 } from 'lucide-react';
 import { AppSettings, PinItem, ThemeMode } from '../types/zihinex';
 import { createBackupJson, migratePinItem } from '../lib/db';
+import {
+  UserProgram,
+  programiDogrula as dogrulaUserProgram,
+} from '../lib/userProgram';
+import {
+  WorkoutProgram,
+  programiDogrula as dogrulaWorkoutProgram,
+} from '../lib/workoutProgram';
+import {
+  YetkinlikDurumuState,
+  yetkinlikDurumuDogrula,
+} from '../lib/yetkinlikler';
+import { WorkoutEditor } from './WorkoutEditor';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { User } from 'firebase/auth';
 
+export type BackupModalTab =
+  | 'tema'
+  | 'baglantilar'
+  | 'antrenman'
+  | 'yedekleme'
+  | 'claude'
+  | 'harita_poi';
+
 interface BackupModalProps {
   isOpen: boolean;
-  initialTab?: 'tema' | 'baglantilar' | 'yedekleme' | 'claude' | 'harita_poi';
+  initialTab?: BackupModalTab;
   pins: PinItem[];
   settings: AppSettings;
+  userProgram?: UserProgram | null;
+  workoutProgram?: WorkoutProgram | null;
+  yetkinlikDurumu?: YetkinlikDurumuState | null;
+  onUpdateWorkoutProgram?: (next: WorkoutProgram) => Promise<void>;
+  onImportPrograms?: (
+    importedUserProgram?: UserProgram,
+    importedWorkoutProgram?: WorkoutProgram,
+    importedYetkinlikDurumu?: YetkinlikDurumuState
+  ) => Promise<void>;
   googleUser?: User | null;
   needsAuth?: boolean;
   isLoggingIn?: boolean;
@@ -53,6 +84,11 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   initialTab = 'tema',
   pins,
   settings,
+  userProgram,
+  workoutProgram,
+  yetkinlikDurumu,
+  onUpdateWorkoutProgram,
+  onImportPrograms,
   googleUser,
   needsAuth,
   isLoggingIn,
@@ -67,10 +103,13 @@ export const BackupModal: React.FC<BackupModalProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bundleTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const [activeTab, setActiveTab] = useState<
-    'tema' | 'baglantilar' | 'yedekleme' | 'claude' | 'harita_poi'
-  >(initialTab);
+  const [activeTab, setActiveTab] = useState<BackupModalTab>(initialTab);
   const [previewItems, setPreviewItems] = useState<PinItem[] | null>(null);
+  const [previewPrograms, setPreviewPrograms] = useState<{
+    userProgram?: UserProgram;
+    workoutProgram?: WorkoutProgram;
+    yetkinlikDurumu?: YetkinlikDurumuState;
+  } | null>(null);
   const [previewDate, setPreviewDate] = useState<string | null>(null);
   const [importMode, setImportMode] = useState<'birlestir' | 'uzerine_yaz'>(
     'birlestir'
@@ -81,6 +120,12 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   const [copiedBundle, setCopiedBundle] = useState(false);
   const [showBundleViewer, setShowBundleViewer] = useState(false);
   const [bundleContent, setBundleContent] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   const fetchBundleText = async (): Promise<string> => {
     if (bundleContent) return bundleContent;
@@ -162,7 +207,13 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   );
 
   const handleDownloadJson = async () => {
-    const jsonString = createBackupJson(pins, settings);
+    const jsonString = createBackupJson(
+      pins,
+      settings,
+      userProgram,
+      workoutProgram,
+      yetkinlikDurumu
+    );
     const blob = new Blob([jsonString], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -175,7 +226,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
     URL.revokeObjectURL(url);
     await onExportDone();
     setSuccessMsg(
-      `Yedek dosyası (${pins.length} kayıt, ${totalPhotosCount} fotoğraf) başarıyla indirildi.`
+      `Yedek dosyası (${pins.length} kayıt, ${totalPhotosCount} fotoğraf + programlar) başarıyla indirildi.`
     );
   };
 
@@ -200,15 +251,41 @@ export const BackupModal: React.FC<BackupModalProps> = ({
             'Geçersiz yedek biçimi: Dosyada "kayitlar" dizisi bulunamadı.'
           );
           setPreviewItems(null);
+          setPreviewPrograms(null);
           return;
         }
 
         const migrated = rawArray.map((item: any) => migratePinItem(item));
         setPreviewItems(migrated);
         setPreviewDate(raw?.disa_aktarma_tarihi || null);
+
+        const nextPrograms: {
+          userProgram?: UserProgram;
+          workoutProgram?: WorkoutProgram;
+          yetkinlikDurumu?: YetkinlikDurumuState;
+        } = {};
+        if (raw?.user_program && typeof raw.user_program === 'object') {
+          nextPrograms.userProgram = dogrulaUserProgram(raw.user_program);
+        }
+        if (raw?.workout_program && typeof raw.workout_program === 'object') {
+          nextPrograms.workoutProgram = dogrulaWorkoutProgram(raw.workout_program);
+        }
+        if (raw?.yetkinlik_durumu && typeof raw.yetkinlik_durumu === 'object') {
+          nextPrograms.yetkinlikDurumu = yetkinlikDurumuDogrula(
+            raw.yetkinlik_durumu
+          );
+        }
+        setPreviewPrograms(
+          nextPrograms.userProgram ||
+            nextPrograms.workoutProgram ||
+            nextPrograms.yetkinlikDurumu
+            ? nextPrograms
+            : null
+        );
       } catch {
         setErrorMsg('JSON dosyası okunamadı. Lütfen geçerli bir dosya seçin.');
         setPreviewItems(null);
+        setPreviewPrograms(null);
       }
     };
     reader.readAsText(file);
@@ -217,16 +294,30 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   const handleConfirmImport = async () => {
     if (!previewItems) return;
     await onImportPins(previewItems, importMode);
+    if (previewPrograms && onImportPrograms) {
+      await onImportPrograms(
+        previewPrograms.userProgram,
+        previewPrograms.workoutProgram,
+        previewPrograms.yetkinlikDurumu
+      );
+    }
     const importedPhotos = previewItems.reduce(
       (acc, p) => acc + (p.fotograflar?.length || 0),
       0
     );
+    const extras: string[] = [];
+    if (previewPrograms?.userProgram) extras.push('AI Eng. programı');
+    if (previewPrograms?.workoutProgram) extras.push('Antrenman programı');
+    if (previewPrograms?.yetkinlikDurumu) extras.push('Yetkinlik haritası');
     setSuccessMsg(
-      `${previewItems.length} kayıt ve ${importedPhotos} fotoğraf (${
+      `${previewItems.length} kayıt ve ${importedPhotos} fotoğraf${
+        extras.length > 0 ? ` (+ ${extras.join(', ')})` : ''
+      } (${
         importMode === 'birlestir' ? 'birleştirilerek' : 'üzerine yazılarak'
       }) başarıyla geri yüklendi.`
     );
     setPreviewItems(null);
+    setPreviewPrograms(null);
   };
 
   return (
@@ -279,6 +370,18 @@ export const BackupModal: React.FC<BackupModalProps> = ({
           >
             <Link2 className="w-3.5 h-3.5" />
             <span>Bağlantılar & Bildirimler</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('antrenman')}
+            className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'antrenman'
+                ? 'border-[#D93025] text-[#D93025] dark:text-[#F28B82]'
+                : 'border-transparent text-[#787774] hover:text-[#37352F] dark:hover:text-[#EDEDEC]'
+            }`}
+          >
+            <Dumbbell className="w-3.5 h-3.5" />
+            <span>Antrenman Programım</span>
           </button>
           <button
             type="button"
@@ -530,6 +633,14 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {/* TAB: Antrenman Programım */}
+          {activeTab === 'antrenman' && workoutProgram && onUpdateWorkoutProgram && (
+            <WorkoutEditor
+              workoutProgram={workoutProgram}
+              onUpdateWorkoutProgram={onUpdateWorkoutProgram}
+            />
           )}
 
           {/* TAB 2: Veri Yedekleme & İçe Aktarma (Aşama 5 — #12 fotoğraflar dahil) */}
